@@ -1,0 +1,69 @@
+{
+  "id": "ffb12af6-d492-4f90-8e6e-14b209043ed6",
+  "title": "What are the advantages of the Transformer ov...",
+  "created_at": "2026-11-25T16:41:50.019512+00:00",
+  "updated_at": "2026-11-25T16:41:50.064720+00:00",
+  "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+  "document_title": "Attention is all you need.pdf",
+  "messages": [
+    {
+      "id": "1fa8577f-92a9-4875-99a2-b24570d6a633",
+      "role": "user",
+      "content": "What are the advantages of the Transformer over recurrent neural networks?",
+      "timestamp": "2026-11-25T16:41:50.024131+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    },
+    {
+      "id": "f31c4ac4-b1bb-4f03-a555-84ebaf780cbd",
+      "role": "assistant",
+      "content": "### Retrieved Technical Evidence\n\n**Passage 1** — *Attention is all you need.pdf* [Page 2, Section: `1 Introduction`] (Relevance Score: 0.592):\n> \"global dependencies between input and output. The Transformer allows for significantly more parallelization and can reach a new state of the art in translation quality after being trained for as little as twelve hours on eight P100 GPUs. 2\"\n\n**Passage 2** — *Attention is all you need.pdf* [Page 2, Section: `1 Introduction`] (Relevance Score: 0.527):\n> \"sequence lengths, as memory constraints limit batching across examples. Recent work has achieved significant improvements in computational efficiency through factorization tricks [21] and conditional computation [32], while also improving model performance in case of the latter. The fundamental constraint of sequential computation, however, remains. Attention mechanisms have become an integral part of compelling sequence modeling and transduc- tion models in various tasks, allowing modeling of dependencies without regard to their distance in the input or output sequences [2, 19]. In all but a few cases [27], however, such attention mechanisms are used in conjunction with a recurrent network. In this work we propose the Transformer, a model architecture eschewing recurrence and instead relying entirely on an attention mechanism to draw global dependencies between input and output. The Transformer allows for significantly more parallelization and can reach a new state of\"\n\n**Passage 3** — *Attention is all you need.pdf* [Page 5, Section: `3.2.2 Multi-Head Attention`] (Relevance Score: 0.524):\n> \"reduced dimension of each head, the total computational cost is similar to that of single-head attention with full dimensionality. 3.2.3 Applications of Attention in our Model The Transformer uses multi-head attention in three different ways: • In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder. This allows every position in the decoder to attend over all positions in the input sequence. This mimics the typical encoder-decoder attention mechanisms in sequence-to-sequence models such as [38, 2, 9]. • The encoder contains self-attention layers. In a self-attention layer all of the keys, values and queries come from the same place, in this case, the output of the previous layer in the encoder. Each position in the encoder can attend to all positions in the previous layer\"\n\n**Passage 4** — *Attention is all you need.pdf* [Page 10, Section: `7 Conclusion`] (Relevance Score: 0.517):\n> \"In this work, we presented the Transformer, the first sequence transduction model based entirely on attention, replacing the recurrent layers most commonly used in encoder-decoder architectures with multi-headed self-attention. For translation tasks, the Transformer can be trained significantly faster than architectures based on recurrent or convolutional layers. On both WMT 2014 English-to-German and WMT 2014 English-to-French translation tasks, we achieve a new state of the art. In the former task our best model outperforms even all previously reported ensembles. We are excited about the future of attention-based models and plan to apply them to other tasks. We plan to extend the Transformer to problems involving input and output modalities other than text and to investigate local, restricted attention mechanisms to efficiently handle large inputs and outputs such as images, audio and video. Making generation less sequential is another research goals\"",
+      "timestamp": "2026-11-25T16:41:50.064720+00:00",
+      "evidence": [
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 2,
+          "section_heading": "1 Introduction",
+          "section_type": "introduction",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p2_c9",
+          "text_snippet": "global dependencies between input and output. The Transformer allows for significantly more parallelization and can reach a new state of the art in translation quality after being trained for as little as twelve hours on eight P100 GPUs. 2",
+          "score": 0.5919
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 2,
+          "section_heading": "1 Introduction",
+          "section_type": "introduction",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p2_c8",
+          "text_snippet": "sequence lengths, as memory constraints limit batching across examples. Recent work has achieved significant improvements in computational efficiency through factorization tricks [21] and conditional computation [32], while also improving model performance in case of the latter. The fundamental constraint of sequential computation, however, remains. Attention mechanisms have become an integral part of compelling sequence modeling and transduc- tion models in various tasks, allowing modeling of dependencies without regard to their distance in the input or output sequences [2, 19]. In all but a few cases [27], however, such attention mechanisms are used in conjunction with a recurrent network. In this work we propose the Transformer, a model architecture eschewing recurrence and instead relying entirely on an attention mechanism to draw global dependencies between input and output. The Transformer allows for significantly more parallelization and can reach a new state of",
+          "score": 0.5275
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 5,
+          "section_heading": "3.2.2 Multi-Head Attention",
+          "section_type": "body",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p5_c22",
+          "text_snippet": "reduced dimension of each head, the total computational cost is similar to that of single-head attention with full dimensionality. 3.2.3 Applications of Attention in our Model The Transformer uses multi-head attention in three different ways: • In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder. This allows every position in the decoder to attend over all positions in the input sequence. This mimics the typical encoder-decoder attention mechanisms in sequence-to-sequence models such as [38, 2, 9]. • The encoder contains self-attention layers. In a self-attention layer all of the keys, values and queries come from the same place, in this case, the output of the previous layer in the encoder. Each position in the encoder can attend to all positions in the previous layer",
+          "score": 0.5244
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 10,
+          "section_heading": "7 Conclusion",
+          "section_type": "conclusion",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p10_c47",
+          "text_snippet": "In this work, we presented the Transformer, the first sequence transduction model based entirely on attention, replacing the recurrent layers most commonly used in encoder-decoder architectures with multi-headed self-attention. For translation tasks, the Transformer can be trained significantly faster than architectures based on recurrent or convolutional layers. On both WMT 2014 English-to-German and WMT 2014 English-to-French translation tasks, we achieve a new state of the art. In the former task our best model outperforms even all previously reported ensembles. We are excited about the future of attention-based models and plan to apply them to other tasks. We plan to extend the Transformer to problems involving input and output modalities other than text and to investigate local, restricted attention mechanisms to efficiently handle large inputs and outputs such as images, audio and video. Making generation less sequential is another research goals",
+          "score": 0.5171
+        }
+      ],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    }
+  ]
+}

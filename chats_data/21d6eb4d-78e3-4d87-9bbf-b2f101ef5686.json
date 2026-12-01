@@ -1,0 +1,69 @@
+{
+  "id": "21d6eb4d-78e3-4d87-9bbf-b2f101ef5686",
+  "title": "What is self-attention?",
+  "created_at": "2026-11-25T16:41:49.955790+00:00",
+  "updated_at": "2026-11-25T16:41:50.012852+00:00",
+  "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+  "document_title": "Attention is all you need.pdf",
+  "messages": [
+    {
+      "id": "a82a3da3-2203-4755-a90f-74e2cec4eeab",
+      "role": "user",
+      "content": "What is self-attention?",
+      "timestamp": "2026-11-25T16:41:49.960676+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    },
+    {
+      "id": "786ffab7-9e32-4081-9155-1b907b9751a9",
+      "role": "assistant",
+      "content": "### Retrieved Technical Evidence\n\n**Passage 1** — *Attention is all you need.pdf* [Page 5, Section: `3.2.2 Multi-Head Attention`] (Relevance Score: 0.617):\n> \"reduced dimension of each head, the total computational cost is similar to that of single-head attention with full dimensionality. 3.2.3 Applications of Attention in our Model The Transformer uses multi-head attention in three different ways: • In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder. This allows every position in the decoder to attend over all positions in the input sequence. This mimics the typical encoder-decoder attention mechanisms in sequence-to-sequence models such as [38, 2, 9]. • The encoder contains self-attention layers. In a self-attention layer all of the keys, values and queries come from the same place, in this case, the output of the previous layer in the encoder. Each position in the encoder can attend to all positions in the previous layer\"\n\n**Passage 2** — *Attention is all you need.pdf* [Page 4, Section: `3.2.2 Multi-Head Attention`] (Relevance Score: 0.549):\n> \"Figure 2: (left) Scaled Dot-Product Attention. (right) Multi-Head Attention consists of several attention layers running in parallel. of the values, where the weight assigned to each value is computed by a compatibility function of the query with the corresponding key. 3.2.1\"\n\n**Passage 3** — *Attention is all you need.pdf* [Page 6, Section: `4 Why Self-Attention`] (Relevance Score: 0.508):\n> \"affecting the ability to learn such dependencies is the length of the paths forward and backward signals have to traverse in the network. The shorter these paths between any combination of positions in the input and output sequences, the easier it is to learn long-range dependencies [12]. Hence we also compare the maximum path length between any two input and output positions in networks composed of the different layer types. As noted in Table 1, a self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations. In terms of computational complexity, self-attention layers are faster than recurrent layers when the sequence 6\"\n\n**Passage 4** — *Attention is all you need.pdf* [Page 6, Section: `4 Why Self-Attention`] (Relevance Score: 0.492):\n> \"In this section we compare various aspects of self-attention layers to the recurrent and convolu- tional layers commonly used for mapping one variable-length sequence of symbol representations (x1, ..., xn) to another sequence of equal length (z1, ..., zn), with xi, zi ∈Rd, such as a hidden layer in a typical sequence transduction encoder or decoder. Motivating our use of self-attention we consider three desiderata. One is the total computational complexity per layer. Another is the amount of computation that can be parallelized, as measured by the minimum number of sequential operations required. The third is the path length between long-range dependencies in the network. Learning long-range dependencies is a key challenge in many sequence transduction tasks. One key factor affecting the ability to learn such dependencies is the length of the paths forward and backward signals have to traverse\"",
+      "timestamp": "2026-11-25T16:41:50.012852+00:00",
+      "evidence": [
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 5,
+          "section_heading": "3.2.2 Multi-Head Attention",
+          "section_type": "body",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p5_c22",
+          "text_snippet": "reduced dimension of each head, the total computational cost is similar to that of single-head attention with full dimensionality. 3.2.3 Applications of Attention in our Model The Transformer uses multi-head attention in three different ways: • In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder. This allows every position in the decoder to attend over all positions in the input sequence. This mimics the typical encoder-decoder attention mechanisms in sequence-to-sequence models such as [38, 2, 9]. • The encoder contains self-attention layers. In a self-attention layer all of the keys, values and queries come from the same place, in this case, the output of the previous layer in the encoder. Each position in the encoder can attend to all positions in the previous layer",
+          "score": 0.6171
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 4,
+          "section_heading": "3.2.2 Multi-Head Attention",
+          "section_type": "body",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p4_c17",
+          "text_snippet": "Figure 2: (left) Scaled Dot-Product Attention. (right) Multi-Head Attention consists of several attention layers running in parallel. of the values, where the weight assigned to each value is computed by a compatibility function of the query with the corresponding key. 3.2.1",
+          "score": 0.549
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 6,
+          "section_heading": "4 Why Self-Attention",
+          "section_type": "body",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p6_c30",
+          "text_snippet": "affecting the ability to learn such dependencies is the length of the paths forward and backward signals have to traverse in the network. The shorter these paths between any combination of positions in the input and output sequences, the easier it is to learn long-range dependencies [12]. Hence we also compare the maximum path length between any two input and output positions in networks composed of the different layer types. As noted in Table 1, a self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations. In terms of computational complexity, self-attention layers are faster than recurrent layers when the sequence 6",
+          "score": 0.5083
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 6,
+          "section_heading": "4 Why Self-Attention",
+          "section_type": "body",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p6_c29",
+          "text_snippet": "In this section we compare various aspects of self-attention layers to the recurrent and convolu- tional layers commonly used for mapping one variable-length sequence of symbol representations (x1, ..., xn) to another sequence of equal length (z1, ..., zn), with xi, zi ∈Rd, such as a hidden layer in a typical sequence transduction encoder or decoder. Motivating our use of self-attention we consider three desiderata. One is the total computational complexity per layer. Another is the amount of computation that can be parallelized, as measured by the minimum number of sequential operations required. The third is the path length between long-range dependencies in the network. Learning long-range dependencies is a key challenge in many sequence transduction tasks. One key factor affecting the ability to learn such dependencies is the length of the paths forward and backward signals have to traverse",
+          "score": 0.492
+        }
+      ],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    }
+  ]
+}

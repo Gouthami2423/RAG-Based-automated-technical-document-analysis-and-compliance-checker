@@ -22,12 +22,13 @@ REVISIONS_DIR        = BASE_DIR / "revisions"
 REFERENCE_DOCS_DIR   = BASE_DIR / "reference_documents"
 RESEARCH_PAPERS_DIR  = REFERENCE_DOCS_DIR / "research_papers"
 TECHNICAL_DOCS_DIR   = REFERENCE_DOCS_DIR / "technical_documents"
+CHROMA_DB_DIR        = BASE_DIR / "chroma_db"
 FRONTEND_DIR         = BASE_DIR / "frontend"
 
 # ─────────────────────────────────────────────────────────────
 # CREATE REQUIRED DIRECTORIES ON STARTUP
 # ─────────────────────────────────────────────────────────────
-for _dir in [UPLOAD_DIR, EXTRACTED_DATA_DIR, CHATS_DATA_DIR, REVISIONS_DIR, RESEARCH_PAPERS_DIR, TECHNICAL_DOCS_DIR]:
+for _dir in [UPLOAD_DIR, EXTRACTED_DATA_DIR, CHATS_DATA_DIR, REVISIONS_DIR, RESEARCH_PAPERS_DIR, TECHNICAL_DOCS_DIR, CHROMA_DB_DIR]:
     _dir.mkdir(parents=True, exist_ok=True)
 
 # ─────────────────────────────────────────────────────────────
@@ -40,7 +41,7 @@ DEBUG               = os.getenv("DEBUG", "false").lower() == "true"
 MAX_FILE_SIZE_MB    = int(os.getenv("MAX_FILE_SIZE_MB", "50"))
 MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024   # convert MB → bytes
 
-ALLOWED_EXTENSIONS  = {".pdf"}
+ALLOWED_EXTENSIONS  = {".pdf", ".docx", ".txt", ".html", ".htm"}
 ALLOWED_DOC_TYPES   = {"research_paper", "technical_document"}
 
 # LLM / Gemini API Configuration

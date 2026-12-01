@@ -24,6 +24,8 @@ from backend.models.schemas import (
     ConversationSummary,
     RetrievedEvidence,
 )
+from backend.services.chroma_service import query_chroma
+from backend.services.llm_service import generate_rag_response
 from backend.services.pdf_service import load_all_documents, load_document
 
 logger = logging.getLogger(__name__)
@@ -61,14 +63,45 @@ def tokenize(text: str) -> list[str]:
 
 def retrieve_evidence(query: str, document_id: str | None = None, max_results: int = 4) -> list[RetrievedEvidence]:
     """
-    Search extracted PDF text using BM25-style term weighting.
-    Returns the most relevant page passages with page citations.
+    Search extracted text using primary ChromaDB dense semantic vector retrieval
+    (384-dimensional all-MiniLM-L6-v2 ONNX embeddings) with section-aware filtering.
+    Falls back to BM25 only if ChromaDB has not yet been indexed for the document.
     """
     query_tokens = tokenize(query)
     if not query_tokens:
         return []
 
-    # Target documents to search
+    combined_results: list[RetrievedEvidence] = []
+    seen_snippets = set()
+
+    # 1. Primary: ChromaDB Dense Semantic Vector Retrieval (with section-type filtering)
+    try:
+        chroma_res = query_chroma(query, doc_id=document_id, top_k=max_results)
+        for item in chroma_res:
+            snip = item["text"].strip()
+            key = snip[:100].lower()
+            score = float(item.get("relevance_score", 0.0))
+            if key not in seen_snippets and score >= 0.20:
+                seen_snippets.add(key)
+                combined_results.append(RetrievedEvidence(
+                    document_id=item["doc_id"],
+                    document_title=item["doc_title"],
+                    page_number=item["page_number"],
+                    section_heading=item.get("section_heading", "General"),
+                    section_type=item.get("section_type", "body"),
+                    chunk_id=item.get("chunk_id", ""),
+                    text_snippet=snip,
+                    score=score,
+                ))
+    except Exception as exc:
+        logger.warning(f"ChromaDB retrieval error: {exc}")
+
+    # If ChromaDB returned high-quality semantic evidence, return immediately
+    if combined_results:
+        combined_results.sort(key=lambda x: x.score, reverse=True)
+        return combined_results[:max_results]
+
+    # 2. Fallback: BM25 term weighting only when ChromaDB has no matches or is unindexed
     target_docs = []
     if document_id:
         doc = load_document(document_id)
@@ -81,93 +114,96 @@ def retrieve_evidence(query: str, document_id: str | None = None, max_results: i
             if d:
                 target_docs.append(d)
 
-    if not target_docs:
-        return []
+    if target_docs:
+        # Check if query is explicitly asking for bibliography
+        q_lower = query.lower()
+        is_asking_references = any(k in q_lower for k in ["reference", "bibliography", "cite", "who wrote", "author"])
 
-    # Build passages: split pages into chunk units (~paragraph or half-page units)
-    passages = []
-    for doc in target_docs:
-        for page in doc.pages:
-            if not page.has_text or not page.text.strip():
-                continue
-            
-            # Split page into logical paragraphs
-            paras = [p.strip() for p in page.text.split("\n\n") if len(p.strip()) > 30]
-            if not paras:
-                paras = [page.text.strip()]
+        passages = []
+        for doc in target_docs:
+            for page in doc.pages:
+                if not page.has_text or not page.text.strip():
+                    continue
+                # If page is references page and query is not asking for references, skip
+                is_ref_page = any(kw in page.text.lower()[:300] for kw in ["references\n", "bibliography\n"])
+                if is_ref_page and not is_asking_references:
+                    continue
 
-            for para in paras:
-                passages.append({
-                    "doc_id": doc.id,
-                    "doc_title": doc.original_filename,
-                    "page_number": page.page_number,
-                    "text": para,
-                    "tokens": tokenize(para),
-                })
+                paras = [p.strip() for p in page.text.split("\n\n") if len(p.strip()) > 30]
+                if not paras:
+                    paras = [page.text.strip()]
 
-    if not passages:
-        return []
+                for para in paras:
+                    if not is_asking_references and re.match(r"^\[\d+\]", para):
+                        continue
+                    passages.append({
+                        "doc_id": doc.id,
+                        "doc_title": doc.original_filename,
+                        "page_number": page.page_number,
+                        "text": para,
+                        "tokens": tokenize(para),
+                    })
 
-    # Calculate BM25 components
-    N = len(passages)
-    avgdl = sum(len(p["tokens"]) for p in passages) / N if N > 0 else 1.0
-    k1 = 1.5
-    b = 0.75
+        if passages:
+            N = len(passages)
+            avgdl = sum(len(p["tokens"]) for p in passages) / N if N > 0 else 1.0
+            k1 = 1.5
+            b = 0.75
 
-    # Document Frequency (DF) per query term
-    df = {}
-    for qt in query_tokens:
-        df[qt] = sum(1 for p in passages if qt in p["tokens"])
+            df = {}
+            for qt in query_tokens:
+                df[qt] = sum(1 for p in passages if qt in p["tokens"])
 
-    scored_passages = []
-    for p in passages:
-        p_len = len(p["tokens"])
-        if p_len == 0:
-            continue
-        
-        score = 0.0
-        p_token_counts = {}
-        for t in p["tokens"]:
-            p_token_counts[t] = p_token_counts.get(t, 0) + 1
+            scored_passages = []
+            for p in passages:
+                p_len = len(p["tokens"])
+                if p_len == 0:
+                    continue
+                score = 0.0
+                p_token_counts = {}
+                for t in p["tokens"]:
+                    p_token_counts[t] = p_token_counts.get(t, 0) + 1
 
-        for qt in query_tokens:
-            if qt not in df or df[qt] == 0:
-                continue
-            # Inverse Document Frequency (IDF)
-            idf = math.log((N - df[qt] + 0.5) / (df[qt] + 0.5) + 1.0)
-            tf = p_token_counts.get(qt, 0)
-            if tf > 0:
-                # BM25 formula
-                numerator = tf * (k1 + 1)
-                denominator = tf + k1 * (1 - b + b * (p_len / avgdl))
-                score += idf * (numerator / denominator)
+                matched_non_numeric = 0
+                for qt in query_tokens:
+                    if qt not in df or df[qt] == 0:
+                        continue
+                    idf = math.log((N - df[qt] + 0.5) / (df[qt] + 0.5) + 1.0)
+                    tf = p_token_counts.get(qt, 0)
+                    if tf > 0:
+                        numerator = tf * (k1 + 1)
+                        denominator = tf + k1 * (1 - b + b * (p_len / avgdl))
+                        score += idf * (numerator / denominator)
+                        if not qt.isdigit():
+                            matched_non_numeric += 1
 
-        if score > 0.01:
-            scored_passages.append((score, p))
+                # Require at least one substantial keyword match (not just pure digits like "11")
+                if score > 0.05 and matched_non_numeric > 0:
+                    normalized_score = min(0.85, round(score / 5.0, 3))
+                    scored_passages.append((normalized_score, p))
 
-    # Sort descending by score
-    scored_passages.sort(key=lambda x: x[0], reverse=True)
+            scored_passages.sort(key=lambda x: x[0], reverse=True)
 
-    results = []
-    seen_texts = set()
-    for score, p in scored_passages:
-        # Avoid duplicate passages
-        preview = p["text"][:100]
-        if preview in seen_texts:
-            continue
-        seen_texts.add(preview)
+            for score, p in scored_passages:
+                snip = p["text"].strip()
+                key = snip[:100].lower()
+                if key not in seen_snippets:
+                    seen_snippets.add(key)
+                    combined_results.append(RetrievedEvidence(
+                        document_id=p["doc_id"],
+                        document_title=p["doc_title"],
+                        page_number=p["page_number"],
+                        section_heading="Document Body",
+                        section_type="body",
+                        chunk_id=f"bm25_{p['doc_id']}_p{p['page_number']}",
+                        text_snippet=snip,
+                        score=score,
+                    ))
+                if len(combined_results) >= max_results:
+                    break
 
-        results.append(RetrievedEvidence(
-            document_id=p["doc_id"],
-            document_title=p["doc_title"],
-            page_number=p["page_number"],
-            text_snippet=p["text"],
-            score=round(score, 3)
-        ))
-        if len(results) >= max_results:
-            break
-
-    return results
+    combined_results.sort(key=lambda x: x.score, reverse=True)
+    return combined_results[:max_results]
 
 
 # ─────────────────────────────────────────────────────────────
@@ -285,22 +321,31 @@ def add_message_to_conversation(
         clean_title = user_query.strip().replace("\n", " ")
         conv.title = clean_title[:45] + ("..." if len(clean_title) > 45 else "")
 
-    # 2. Retrieve evidence from actual extracted PDF text
-    evidence = retrieve_evidence(user_query, document_id=active_doc_id, max_results=3)
+    # 2. Retrieve evidence from actual indexed text / ChromaDB
+    evidence = retrieve_evidence(user_query, document_id=active_doc_id, max_results=4)
 
-    # 3. Build structured assistant response
-    if evidence:
-        primary = evidence[0]
+    # 3. Direct Grounded Retrieval Response (Week 3 RAG Foundation - No LLM Synthesis)
+    # Filter by relevance score threshold (>= 0.20)
+    filtered_evidence = [e for e in evidence if e.score >= 0.20]
+
+    if not filtered_evidence:
         assistant_content = (
-            f"Found relevant technical evidence in **{primary.document_title}** (Page {primary.page_number}):\n\n"
-            f"> \"{primary.text_snippet}\"\n\n"
-            f"Review the extracted citations below to inspect full page contexts."
+            "**Insufficient evidence in the uploaded documents.**\n\n"
+            "No relevant technical passage matching your query was found in the indexed document(s) "
+            "with a similarity score meeting the relevance threshold (>= 0.20)."
         )
     else:
-        assistant_content = (
-            "No direct passage matching your query was found in the selected document(s). "
-            "Try adjusting your technical terms or upload additional research papers."
-        )
+        # Build structured, cited answer directly from verified retrieved passages
+        top = filtered_evidence[0]
+        header = f"### Retrieved Technical Evidence\n\n"
+        passages_text = []
+        for i, ev in enumerate(filtered_evidence, 1):
+            passages_text.append(
+                f"**Passage {i}** — *{ev.document_title}* [Page {ev.page_number}, Section: `{ev.section_heading}`] "
+                f"(Relevance Score: {ev.score:.3f}):\n"
+                f"> \"{ev.text_snippet}\""
+            )
+        assistant_content = header + "\n\n".join(passages_text)
 
     assistant_msg = ChatMessage(
         id=str(uuid.uuid4()),

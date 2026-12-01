@@ -1394,22 +1394,21 @@ html, body {
   border: 1px solid rgba(56, 189, 248, 0.3);
 }
 
-/* Upload Dropzone Navy */
+/* Upload Dropzone Navy - Clean, professional, subtle */
 .dropzone-navy {
-  border: 2px dashed rgba(90, 155, 255, 0.3);
-  border-radius: var(--radius-xl);
-  padding: 36px 24px;
+  border: 1px dashed rgba(90, 155, 255, 0.28);
+  border-radius: var(--radius-lg);
+  padding: 26px 20px;
   text-align: center;
   cursor: pointer;
-  background: rgba(19, 36, 74, 0.65);
-  transition: all var(--transition);
+  background: rgba(17, 31, 61, 0.5);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
   position: relative;
 }
 
 .dropzone-navy:hover, .dropzone-navy.drag-over {
-  border-color: var(--color-electric);
-  background: rgba(24, 45, 92, 0.85);
-  box-shadow: 0 0 20px rgba(56, 189, 248, 0.25);
+  border-color: rgba(90, 155, 255, 0.55);
+  background: rgba(23, 43, 77, 0.75);
 }
 
 /* Modal Overlay */
@@ -1472,4 +1471,305 @@ html, body {
 @keyframes slideInRight {
   from { opacity: 0; transform: translateX(30px); }
   to { opacity: 1; transform: translateX(0); }
+}
+
+/* =============================================================================
+   SPLIT WORKSPACE LAYOUT: DOCUMENT ANALYSIS (LEFT) + RAG CHATBOT (RIGHT)
+   ============================================================================= */
+.workspace-split-container {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  background: var(--color-bg);
+}
+
+.workspace-left-pane {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: 22px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  border-right: 1px solid var(--color-border);
+}
+
+.workspace-right-pane {
+  width: 420px;
+  min-width: 360px;
+  max-width: 480px;
+  height: 100%;
+  background: linear-gradient(180deg, #0B1530 0%, #070E22 100%);
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-border);
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.4);
+  position: relative;
+  z-index: 10;
+}
+
+/* Format Badges */
+.fmt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.fmt-badge-pdf {
+  background: rgba(239, 68, 68, 0.15);
+  color: #F87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.fmt-badge-docx {
+  background: rgba(59, 130, 246, 0.18);
+  color: #60A5FA;
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+
+.fmt-badge-txt {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.fmt-badge-html {
+  background: rgba(245, 158, 11, 0.16);
+  color: #FBBF24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+/* Status Badges */
+.badge-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+.badge-status-pending {
+  background: rgba(245, 158, 11, 0.15);
+  color: #FBBF24;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.badge-status-completed {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34D399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+/* Clean Professional SaaS-Style Start Analysis Button */
+.btn-start-analysis {
+  background: #2563EB;
+  color: #FFFFFF;
+  border: 1px solid #3B82F6;
+  border-radius: var(--radius-md);
+  padding: 8px 18px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.btn-start-analysis:hover:not(:disabled) {
+  background: #1D4ED8;
+  border-color: #2563EB;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+  transform: none;
+  filter: none;
+}
+
+.btn-start-analysis:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Staged Document Card / Row - Clean, consistent SaaS design */
+.doc-row-card {
+  background: var(--color-panel-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.doc-row-card:hover {
+  background: var(--color-panel-elevated);
+  border-color: rgba(90, 155, 255, 0.3);
+}
+
+.doc-row-card.active-selected {
+  border-color: var(--color-highlight);
+  background: rgba(24, 45, 92, 0.7);
+  box-shadow: none;
+}
+
+/* Analysis Results Section */
+.analysis-results-card {
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: var(--shadow-md);
+}
+
+.analysis-tab-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--color-text-muted);
+  padding: 7px 14px;
+  border-radius: var(--radius-md);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.analysis-tab-btn:hover {
+  color: var(--color-text);
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.analysis-tab-btn.active {
+  background: rgba(37, 99, 235, 0.25);
+  color: var(--color-electric);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+/* Compliance Audit Item Card */
+.compliance-item-card {
+  background: var(--color-panel-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Right-Side Chatbot Dedicated Styles */
+.chatbot-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+  background: rgba(15, 29, 61, 0.95);
+  backdrop-filter: var(--glass-backdrop);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chatbot-messages-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.chatbot-composer {
+  padding: 14px 18px;
+  border-top: 1px solid var(--color-border);
+  background: rgba(15, 29, 61, 0.95);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-bubble-user {
+  align-self: flex-end;
+  max-width: 85%;
+  background: linear-gradient(135deg, #1D4ED8 0%, #2563EB 100%);
+  color: #FFFFFF;
+  padding: 11px 16px;
+  border-radius: 16px 16px 2px 16px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
+}
+
+.chat-bubble-assistant {
+  align-self: flex-start;
+  max-width: 95%;
+  background: var(--color-panel-card);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  padding: 14px 18px;
+  border-radius: 16px 16px 16px 2px;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.chat-citation-box {
+  background: rgba(7, 14, 34, 0.6);
+  border-left: 3px solid var(--color-electric);
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+  margin-top: 6px;
+}
+
+.quick-chip {
+  background: rgba(37, 99, 235, 0.12);
+  border: 1px solid rgba(90, 155, 255, 0.25);
+  color: var(--color-highlight);
+  font-size: 0.73rem;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.quick-chip:hover {
+  background: rgba(37, 99, 235, 0.25);
+  border-color: var(--color-electric);
+  color: #FFFFFF;
+}
+
+@media (max-width: 1080px) {
+  .workspace-split-container {
+    flex-direction: column;
+  }
+  .workspace-right-pane {
+    width: 100%;
+    max-width: none;
+    height: 480px;
+    border-left: none;
+    border-top: 1px solid var(--color-border);
+  }
 }

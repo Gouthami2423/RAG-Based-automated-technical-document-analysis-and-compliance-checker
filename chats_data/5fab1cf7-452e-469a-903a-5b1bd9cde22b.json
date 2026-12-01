@@ -1,0 +1,57 @@
+{
+  "id": "5fab1cf7-452e-469a-903a-5b1bd9cde22b",
+  "title": "what is the main objective",
+  "created_at": "2026-11-25T15:07:18.999416+00:00",
+  "updated_at": "2026-11-25T15:08:21.555604+00:00",
+  "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+  "document_title": "Attention is all you need.pdf",
+  "messages": [
+    {
+      "id": "f5bcecd0-a7d8-4fca-9e01-befe539e981c",
+      "role": "user",
+      "content": "what is the main objective",
+      "timestamp": "2026-11-25T15:07:19.015709+00:00",
+      "evidence": [],
+      "document_id": "7b1266d8-37a5-49eb-9ace-264a595079c3",
+      "document_title": "iso_compliance_standard.html"
+    },
+    {
+      "id": "c9c52157-d811-4d36-952c-7c5063881309",
+      "role": "assistant",
+      "content": "**Insufficient evidence in the uploaded documents.**\n\nNo relevant technical passage was found in the indexed documents for this query.",
+      "timestamp": "2026-11-25T15:07:21.068180+00:00",
+      "evidence": [],
+      "document_id": "7b1266d8-37a5-49eb-9ace-264a595079c3",
+      "document_title": "iso_compliance_standard.html"
+    },
+    {
+      "id": "651b0a2e-d039-49ae-923b-11b7ae0661f5",
+      "role": "user",
+      "content": "what is the main objectiv",
+      "timestamp": "2026-11-25T15:08:21.343003+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    },
+    {
+      "id": "cc116d07-411b-4502-aa8b-8cdb799d851c",
+      "role": "assistant",
+      "content": "### Verified Technical Answer\n\nBased on verified technical analysis of **Attention is all you need.pdf** (Section: *Abstract*, Page 1):\n\n• **We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data.** *(Page 1)*\n\n• **Jakob proposed replacing RNNs with self-attention and started the effort to evaluate this idea.** *(Page 1)*\n\n• **Ashish, with Illia, designed and implemented the first Transformer models and has been crucially involved in every aspect of this work.** *(Page 1)*\n\n• **Noam proposed scaled dot-product attention, multi-head attention and the parameter-free position representation and became the other person involved in nearly every detail.** *(Page 1)*\n\n---\n\n### Supporting Passages & Citations\n\n**[1] Attention is all you need.pdf — Page 1** (*Abstract*, Score: `0.266`, Chunk: `7b667107-9c51-4b96-83ce-b51f5eb484bc_p1_c3`)\n> \"score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature. We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data. ∗Equal contribution. Listing order is random. Jakob proposed replacing RNNs with self-attention and started the effort to evaluate this idea. Ashish, with Illia, designed and implemented the first Transformer models and has been crucially involved in every aspect of this work. Noam proposed scaled dot-product attention, multi-head attention and the parameter-free position representation and became the other person involved in nearly every detail. Niki designed, implemented, tuned and evaluated countless model variants in our original codebase and tensor2tensor. Llion also experimented with novel model variants, was responsible for our initial\"",
+      "timestamp": "2026-11-25T15:08:21.555604+00:00",
+      "evidence": [
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 1,
+          "section_heading": "Abstract",
+          "section_type": "abstract",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p1_c3",
+          "text_snippet": "score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature. We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data. ∗Equal contribution. Listing order is random. Jakob proposed replacing RNNs with self-attention and started the effort to evaluate this idea. Ashish, with Illia, designed and implemented the first Transformer models and has been crucially involved in every aspect of this work. Noam proposed scaled dot-product attention, multi-head attention and the parameter-free position representation and became the other person involved in nearly every detail. Niki designed, implemented, tuned and evaluated countless model variants in our original codebase and tensor2tensor. Llion also experimented with novel model variants, was responsible for our initial",
+          "score": 0.2661
+        }
+      ],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    }
+  ]
+}

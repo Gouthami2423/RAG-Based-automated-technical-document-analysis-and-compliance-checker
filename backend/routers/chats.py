@@ -16,6 +16,8 @@ Handles ChatGPT-style conversation persistence & BM25 retrieval:
 import logging
 from fastapi import APIRouter, HTTPException, status
 
+from pydantic import BaseModel, Field
+
 from backend.models.schemas import (
     ChatMessage,
     ConversationDetail,
@@ -148,3 +150,87 @@ async def delete_chat_endpoint(chat_id: str):
 async def retrieve_passages_endpoint(req: QueryEvidenceRequest):
     """Search extracted PDF text for evidence without saving a message."""
     return retrieve_evidence(req.query, document_id=req.document_id, max_results=req.max_results)
+
+
+class QuickAskRequest(BaseModel):
+    query: str
+    document_id: str | None = None
+    conversation_id: str | None = None
+
+
+@router.post(
+    "/chats/ask",
+    summary="Direct question answering for right-side chatbot",
+)
+async def ask_endpoint(req: QuickAskRequest):
+    if not req.query or not req.query.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Query content cannot be empty.",
+        )
+
+    conv_id = req.conversation_id
+    if not conv_id:
+        conv = create_conversation(document_id=req.document_id)
+        conv_id = conv.id
+
+    user_msg, assistant_msg = add_message_to_conversation(
+        conv_id=conv_id,
+        user_query=req.query.strip(),
+        document_id=req.document_id
+    )
+
+    return {
+        "conversation_id": conv_id,
+        "user_message": user_msg,
+        "assistant_message": assistant_msg,
+    }
+
+
+class RetrievalTestRequest(BaseModel):
+    query: str
+    document_id: str | None = None
+    top_k: int = 4
+    allow_references: bool = False
+
+
+@router.post(
+    "/retrieval/test",
+    summary="Independent retrieval test endpoint",
+)
+async def retrieval_test_endpoint(req: RetrievalTestRequest):
+    """
+    Test vector retrieval and BM25 directly.
+    Returns matched chunks with document ID, title, page number, section heading,
+    section type, chunk ID, relevance score, and full text.
+    """
+    if not req.query or not req.query.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Query cannot be empty.",
+        )
+
+    evidence = retrieve_evidence(
+        query=req.query.strip(),
+        document_id=req.document_id,
+        max_results=req.top_k,
+    )
+
+    return {
+        "query": req.query.strip(),
+        "document_id": req.document_id,
+        "total_retrieved": len(evidence),
+        "results": [
+            {
+                "chunk_id": ev.chunk_id,
+                "document_id": ev.document_id,
+                "document_title": ev.document_title,
+                "page_number": ev.page_number,
+                "section_heading": ev.section_heading,
+                "section_type": ev.section_type,
+                "relevance_score": ev.score,
+                "text": ev.text_snippet,
+            }
+            for ev in evidence
+        ],
+    }

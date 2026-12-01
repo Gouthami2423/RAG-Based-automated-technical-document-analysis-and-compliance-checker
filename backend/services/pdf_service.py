@@ -59,10 +59,21 @@
 
 import json
 import logging
+import os
+import re
 from pathlib import Path
 from datetime import datetime, timezone
 
 import pymupdf
+try:
+    import docx
+except ImportError:
+    docx = None
+
+try:
+    from bs4 import BeautifulSoup
+except ImportError:
+    BeautifulSoup = None
 
 from backend.config import (
     BASE_DIR,
@@ -73,94 +84,40 @@ from backend.config import (
     UPLOAD_DIR,
 )
 from backend.models.schemas import PageContent, DocumentDetail, DocumentSummary
+from backend.services.chroma_service import index_document_in_chroma, delete_from_chroma
 
 logger = logging.getLogger(__name__)
 
 
 # ─────────────────────────────────────────────────────────────
-# EXTRACT: Open PDF → read pages → persist as JSON
+# FORMAT-SPECIFIC TEXT EXTRACTORS (PDF, DOCX, TXT, HTML)
 # ─────────────────────────────────────────────────────────────
 
-def extract_pdf_text(
-    file_path: Path,
-    doc_id: str,
-    original_filename: str,
-    file_size: int,
-    document_type: str,
-) -> DocumentDetail:
-    """
-    Extract text from every page of a PDF and persist results.
-
-    Flow:
-      1. Open PDF with PyMuPDF
-      2. Loop through every page
-      3. Extract text, count chars and words
-      4. Detect image-only pages
-      5. Build structured data
-      6. Save as JSON to extracted_data/
-      7. Return DocumentDetail object
-
-    Args:
-        file_path:          Absolute path to the saved PDF file
-        doc_id:             UUID assigned to this document
-        original_filename:  User's original filename (for display)
-        file_size:          File size in bytes
-        document_type:      "research_paper" or "technical_document"
-
-    Returns:
-        DocumentDetail with all pages populated
-
-    Raises:
-        ValueError:   If PyMuPDF cannot open the file
-        RuntimeError: On unexpected extraction failure
-    """
-    logger.info(f"Beginning extraction → '{original_filename}'  id={doc_id}")
-
-    # ── Open the PDF ──────────────────────────────────────────
+def _extract_pdf_pages(file_path: Path, original_filename: str) -> list[PageContent]:
+    """Extract text page-by-page from PDF using PyMuPDF."""
     try:
-        # pymupdf.open() raises fitz.FileDataError if file is invalid/corrupt
         doc = pymupdf.open(str(file_path))
     except Exception as exc:
         logger.error(f"Cannot open PDF '{original_filename}': {exc}")
         raise ValueError(f"Cannot open file as a valid PDF: {exc}") from exc
 
-    # ── Extract page by page ──────────────────────────────────
     pages_data: list[PageContent] = []
-    total_chars = 0
-    total_words = 0
-
     try:
         total_pages = len(doc)
-        logger.info(f"  → {total_pages} page(s) found")
-
+        logger.info(f"PyMuPDF found {total_pages} page(s) in '{original_filename}'")
         for idx in range(total_pages):
-            page_number = idx + 1          # convert 0-indexed to 1-indexed
-
+            page_number = idx + 1
             page = doc[idx]
-
-            # get_text("text") returns a plain-text string.
-            # Other modes: "blocks" (text with bounding boxes),
-            #              "html"   (HTML representation),
-            #              "dict"   (full detail dictionary)
             raw_text = page.get_text("text")
-            text     = raw_text.strip()
-
+            text = raw_text.strip()
             char_count = len(text)
             word_count = len(text.split()) if text else 0
-
-            # Heuristic: fewer than 20 characters almost certainly means
-            # the page has no readable text layer (scanned image).
             has_text = char_count >= 20
 
             if not has_text:
-                logger.warning(
-                    f"  → Page {page_number}: appears image-only "
-                    f"({char_count} chars extracted)"
-                )
                 display_text = (
                     f"[Page {page_number} — This page appears to be image-only "
-                    f"or contains no extractable text. "
-                    f"OCR support will be added in a future module.]"
+                    f"or contains no extractable text.]"
                 )
             else:
                 display_text = text
@@ -172,19 +129,173 @@ def extract_pdf_text(
                 word_count=word_count,
                 has_text=has_text,
             ))
-
-            total_chars += char_count
-            total_words += word_count
-
     finally:
-        doc.close()   # always release file handle
+        doc.close()
+    return pages_data
 
-    logger.info(
-        f"  → Extraction done: {len(pages_data)} pages, "
-        f"{total_words:,} words, {total_chars:,} chars"
-    )
 
-    # ── Build DocumentDetail ──────────────────────────────────
+def _paginate_text_blocks(blocks: list[str], words_per_page: int = 350) -> list[PageContent]:
+    """Helper to group sequential paragraphs/blocks into paginated units."""
+    if not blocks:
+        return [PageContent(page_number=1, text="[Empty Document]", char_count=0, word_count=0, has_text=False)]
+
+    pages_data: list[PageContent] = []
+    current_page_blocks: list[str] = []
+    current_words = 0
+    page_num = 1
+
+    for block in blocks:
+        block_clean = block.strip()
+        if not block_clean:
+            continue
+        b_words = len(block_clean.split())
+
+        if current_words + b_words > words_per_page and current_page_blocks:
+            page_text = "\n\n".join(current_page_blocks)
+            pages_data.append(PageContent(
+                page_number=page_num,
+                text=page_text,
+                char_count=len(page_text),
+                word_count=len(page_text.split()),
+                has_text=len(page_text) >= 10,
+            ))
+            page_num += 1
+            current_page_blocks = [block_clean]
+            current_words = b_words
+        else:
+            current_page_blocks.append(block_clean)
+            current_words += b_words
+
+    if current_page_blocks:
+        page_text = "\n\n".join(current_page_blocks)
+        pages_data.append(PageContent(
+            page_number=page_num,
+            text=page_text,
+            char_count=len(page_text),
+            word_count=len(page_text.split()),
+            has_text=len(page_text) >= 10,
+        ))
+
+    return pages_data
+
+
+def _extract_docx_pages(file_path: Path, original_filename: str) -> list[PageContent]:
+    """Extract text from Word .docx file using python-docx."""
+    if docx is None:
+        raise RuntimeError("python-docx is not installed.")
+
+    try:
+        doc = docx.Document(str(file_path))
+    except Exception as exc:
+        logger.error(f"Cannot open DOCX '{original_filename}': {exc}")
+        raise ValueError(f"Cannot open file as a valid Word document: {exc}") from exc
+
+    blocks = []
+    for p in doc.paragraphs:
+        txt = p.text.strip()
+        if txt:
+            blocks.append(txt)
+
+    for table in doc.tables:
+        for row in table.rows:
+            row_vals = [c.text.strip() for c in row.cells if c.text.strip()]
+            if row_vals:
+                blocks.append(" | ".join(row_vals))
+
+    return _paginate_text_blocks(blocks, words_per_page=350)
+
+
+def _extract_txt_pages(file_path: Path, original_filename: str) -> list[PageContent]:
+    """Extract text from plain text .txt file."""
+    try:
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                content = f.read()
+        except UnicodeDecodeError:
+            with open(file_path, "r", encoding="latin-1", errors="replace") as f:
+                content = f.read()
+    except Exception as exc:
+        logger.error(f"Cannot open TXT '{original_filename}': {exc}")
+        raise ValueError(f"Cannot open file as text: {exc}") from exc
+
+    paras = [p.strip() for p in content.split("\n\n") if p.strip()]
+    if not paras:
+        paras = [line.strip() for line in content.split("\n") if line.strip()]
+
+    return _paginate_text_blocks(paras, words_per_page=350)
+
+
+def _extract_html_pages(file_path: Path, original_filename: str) -> list[PageContent]:
+    """Extract clean text from HTML file using BeautifulSoup."""
+    try:
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                raw_html = f.read()
+        except UnicodeDecodeError:
+            with open(file_path, "r", encoding="latin-1", errors="replace") as f:
+                raw_html = f.read()
+    except Exception as exc:
+        logger.error(f"Cannot open HTML '{original_filename}': {exc}")
+        raise ValueError(f"Cannot open file as HTML: {exc}") from exc
+
+    if BeautifulSoup:
+        soup = BeautifulSoup(raw_html, "html.parser")
+        # Remove unwanted tags
+        for element in soup(["script", "style", "noscript", "svg", "nav", "footer"]):
+            element.decompose()
+
+        blocks = []
+        # Find headers and paragraphs in order
+        for tag in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "td", "th"]):
+            t = tag.get_text().strip()
+            if t and len(t) > 3:
+                blocks.append(t)
+
+        if not blocks:
+            # Fallback to general get_text
+            clean_text = soup.get_text(separator="\n\n").strip()
+            blocks = [b.strip() for b in clean_text.split("\n\n") if b.strip()]
+    else:
+        # Fallback regex strip
+        clean_text = re.sub(r"<[^>]+>", " ", raw_html)
+        blocks = [b.strip() for b in clean_text.split("\n") if b.strip()]
+
+    return _paginate_text_blocks(blocks, words_per_page=350)
+
+
+# ─────────────────────────────────────────────────────────────
+# UNIFIED EXTRACTION: Dispatches based on file format
+# ─────────────────────────────────────────────────────────────
+
+def extract_document_text(
+    file_path: Path,
+    doc_id: str,
+    original_filename: str,
+    file_size: int,
+    document_type: str = "research_paper",
+    index_chroma: bool = False,
+    status: str = "Uploaded - Pending Analysis",
+) -> DocumentDetail:
+    """
+    Extract text from any supported format (PDF, DOCX, TXT, HTML),
+    persist structured JSON, and optionally index embeddings in ChromaDB.
+    """
+    ext = file_path.suffix.lower()
+    logger.info(f"Extracting document → '{original_filename}' ({ext}) id={doc_id}")
+
+    if ext == ".pdf":
+        pages_data = _extract_pdf_pages(file_path, original_filename)
+    elif ext == ".docx":
+        pages_data = _extract_docx_pages(file_path, original_filename)
+    elif ext == ".txt":
+        pages_data = _extract_txt_pages(file_path, original_filename)
+    elif ext in {".html", ".htm"}:
+        pages_data = _extract_html_pages(file_path, original_filename)
+    else:
+        raise ValueError(f"Unsupported file format: {ext}. Allowed: .pdf, .docx, .txt, .html, .htm")
+
+    total_chars = sum(p.char_count for p in pages_data)
+    total_words = sum(p.word_count for p in pages_data)
     upload_time = datetime.now(timezone.utc).isoformat()
 
     document = DocumentDetail(
@@ -196,19 +307,46 @@ def extract_pdf_text(
         total_words=total_words,
         upload_time=upload_time,
         document_type=document_type,
-        status="processed",
+        status=status,
         pages=pages_data,
     )
 
-    # ── Persist to JSON ───────────────────────────────────────
-    # model_dump() converts the Pydantic model → plain Python dict
-    # This dict is JSON-serializable so we can write it to disk.
+    # Persist JSON
     json_path = EXTRACTED_DATA_DIR / f"{doc_id}.json"
     with open(json_path, "w", encoding="utf-8") as fh:
         json.dump(document.model_dump(), fh, ensure_ascii=False, indent=2)
 
-    logger.info(f"  → Saved to {json_path.name}")
+    logger.info(f"Extracted {len(pages_data)} sections/pages from '{original_filename}' → saved {json_path.name}")
+
+    # Index into ChromaDB vector store
+    if index_chroma:
+        try:
+            index_document_in_chroma(doc_id, original_filename, pages_data)
+        except Exception as chroma_err:
+            logger.error(f"ChromaDB indexing error on {doc_id}: {chroma_err}")
+
     return document
+
+
+def update_document_status(doc_id: str, new_status: str) -> bool:
+    """Update status field of a document JSON."""
+    json_path = EXTRACTED_DATA_DIR / f"{doc_id}.json"
+    if not json_path.exists():
+        return False
+    try:
+        with open(json_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        data["status"] = new_status
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        return True
+    except Exception as exc:
+        logger.error(f"Failed to update document {doc_id} status: {exc}")
+        return False
+
+
+# Alias for backward compatibility
+extract_pdf_text = extract_document_text
 
 
 # ─────────────────────────────────────────────────────────────
@@ -251,6 +389,8 @@ def load_all_documents() -> list[DocumentSummary]:
     summaries: list[DocumentSummary] = []
 
     for json_file in EXTRACTED_DATA_DIR.glob("*.json"):
+        if json_file.name.endswith("_analysis.json") or json_file.name.endswith("_compliance.json"):
+            continue
         try:
             with open(json_file, "r", encoding="utf-8") as fh:
                 data = json.load(fh)

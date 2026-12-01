@@ -1,0 +1,28 @@
+{
+  "id": "d728e768-9f6c-43f0-ba9f-5d27cf3b7e67",
+  "title": "What is the orbital trajectory of Apollo 11?",
+  "created_at": "2026-11-25T16:09:16.279480+00:00",
+  "updated_at": "2026-11-25T16:09:16.334027+00:00",
+  "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+  "document_title": "Attention is all you need.pdf",
+  "messages": [
+    {
+      "id": "5352df3d-2ad4-4146-a7bf-8990beccbbf1",
+      "role": "user",
+      "content": "What is the orbital trajectory of Apollo 11?",
+      "timestamp": "2026-11-25T16:09:16.284995+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    },
+    {
+      "id": "ea557e76-46f1-44cb-ba0e-4c2acc921361",
+      "role": "assistant",
+      "content": "**Insufficient evidence in the uploaded documents.**\n\nNo relevant technical passage matching your query was found in the indexed document(s) with a similarity score meeting the relevance threshold (>= 0.20).",
+      "timestamp": "2026-11-25T16:09:16.334027+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    }
+  ]
+}

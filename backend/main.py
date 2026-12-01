@@ -245,3 +245,7 @@ app.include_router(documents_router, prefix="/api")
 app.include_router(dashboard_router, prefix="/api")
 app.include_router(chats_router, prefix="/api")
 app.include_router(analysis_router, prefix="/api")
+
+# Convenience alias for testing without /api prefix
+from backend.routers.chats import retrieval_test_endpoint
+app.post("/retrieval/test", include_in_schema=False)(retrieval_test_endpoint)

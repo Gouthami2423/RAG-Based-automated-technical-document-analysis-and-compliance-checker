@@ -403,9 +403,64 @@ function highlightActiveConversation(convId) {
   });
 }
 
-function selectConversation(convId) {
+async function selectConversation(convId) {
   activeConversationId = convId;
-  navigateTo('chat', convId);
+  highlightActiveConversation(convId);
+
+  // If right-side chatbot is present in current workspace, load directly into it
+  const rightChatMessages = document.getElementById('right-chatbot-messages');
+  if (rightChatMessages) {
+    try {
+      const conv = await api.getChat(convId);
+      activeChatConversationId = conv.id;
+      if (conv.document_id) {
+        activeRightChatDocId = conv.document_id;
+        const sel = document.getElementById('right-chat-doc-selector');
+        if (sel) sel.value = conv.document_id;
+      }
+
+      let html = '';
+      for (const m of conv.messages || []) {
+        if (m.role === 'user') {
+          html += `<div class="chat-bubble-user">${escapeHtml(m.content)}</div>`;
+        } else {
+          let citationsHtml = '';
+          const evidenceList = m.evidence || [];
+          if (evidenceList.length > 0) {
+            citationsHtml = `
+              <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
+                <div style="font-size:0.74rem; font-weight:700; color:var(--color-electric); display:flex; align-items:center; gap:5px;">
+                  <i data-lucide="bookmark" style="width:13px;height:13px;"></i>
+                  Verified Page Citations (${evidenceList.length})
+                </div>
+                ${evidenceList.map((ev, i) => `
+                  <div class="chat-citation-box">
+                    <div style="font-weight:600; color:var(--color-highlight); margin-bottom:2px;">
+                      [${i + 1}] [Doc: ${escapeHtml(ev.document_title)}, Page ${ev.page_number}]
+                    </div>
+                    "${escapeHtml(ev.text_snippet)}"
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          }
+          html += `
+            <div class="chat-bubble-assistant">
+              <div style="font-size:0.83rem; line-height:1.55; white-space:pre-wrap;">${escapeHtml(m.content)}</div>
+              ${citationsHtml}
+            </div>
+          `;
+        }
+      }
+      rightChatMessages.innerHTML = html || `<div style="padding:14px; color:var(--color-text-dim);">No messages in this chat.</div>`;
+      if (window.lucide) lucide.createIcons();
+      rightChatMessages.scrollTop = rightChatMessages.scrollHeight;
+    } catch (e) {
+      console.error(e);
+    }
+  } else {
+    navigateTo('chat', convId);
+  }
 }
 
 async function promptRenameChat(convId, currentTitle) {

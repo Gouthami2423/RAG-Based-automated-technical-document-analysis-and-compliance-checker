@@ -17,13 +17,13 @@ async function renderResearchPapers() {
       
       <!-- Quick Upload Dropzone -->
       <div class="dropzone-navy" id="papers-quick-dropzone">
-        <input type="file" id="papers-file-input" accept=".pdf" onchange="handlePapersFileSelected(event)" style="position:absolute; inset:0; opacity:0; cursor:pointer;" />
+        <input type="file" id="papers-file-input" accept=".pdf,.docx,.txt,.html,.htm" onchange="handlePapersFileSelected(event)" style="position:absolute; inset:0; opacity:0; cursor:pointer;" />
         <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
           <div style="width:42px; height:42px; border-radius:var(--radius-md); background:var(--color-primary-light); color:var(--color-highlight); display:flex; align-items:center; justify-content:center;">
             <i data-lucide="file-up" style="width:22px;height:22px;"></i>
           </div>
-          <div style="font-size:0.9rem; font-weight:600; color:var(--color-text);">Drag & drop a research paper PDF here</div>
-          <div style="font-size:0.75rem; color:var(--color-text-muted);">Supports PDF files up to 50MB · Automatic text extraction with PyMuPDF</div>
+          <div style="font-size:0.9rem; font-weight:600; color:var(--color-text);">Drag & drop a document here</div>
+          <div style="font-size:0.75rem; color:var(--color-text-muted);">Supports PDF, Word (.docx), Text (.txt), and HTML (.html) up to 50MB</div>
         </div>
       </div>
 
@@ -84,10 +84,10 @@ async function renderResearchPapers() {
           </div>
 
           <div>
-            <label style="display:block; font-size:0.78rem; font-weight:600; color:var(--color-text-muted); margin-bottom:6px;">PDF File</label>
+            <label style="display:block; font-size:0.78rem; font-weight:600; color:var(--color-text-muted); margin-bottom:6px;">Document File</label>
             <div class="dropzone-navy" style="padding:20px;" id="modal-dropzone">
-              <input type="file" id="modal-file-input" accept=".pdf" onchange="handleModalFileSelect(event)" style="position:absolute; inset:0; opacity:0; cursor:pointer;" />
-              <div style="font-size:0.82rem; color:var(--color-text-muted);">Choose a PDF or drag here (Max 50MB)</div>
+              <input type="file" id="modal-file-input" accept=".pdf,.docx,.txt,.html,.htm" onchange="handleModalFileSelect(event)" style="position:absolute; inset:0; opacity:0; cursor:pointer;" />
+              <div style="font-size:0.82rem; color:var(--color-text-muted);">Choose a PDF, DOCX, TXT, or HTML file (Max 50MB)</div>
             </div>
             
             <div id="modal-file-pill" style="display:none; margin-top:8px; padding:10px 14px; background:var(--color-panel-elevated); border:1px solid var(--color-border); border-radius:var(--radius-md); align-items:center; justify-content:space-between;">
@@ -169,8 +169,10 @@ function handleModalFileSelect(e) {
 }
 
 function setModalFile(file) {
-  if (!file.name.toLowerCase().endsWith('.pdf')) {
-    showToast('Please select a valid PDF file (.pdf)', 'error');
+  const validExts = ['.pdf', '.docx', '.txt', '.html', '.htm'];
+  const ext = '.' + file.name.split('.').pop().toLowerCase();
+  if (!validExts.includes(ext)) {
+    showToast('Please select a supported file (.pdf, .docx, .txt, .html)', 'error');
     return;
   }
   if (file.size > 50 * 1024 * 1024) {

@@ -1,0 +1,59 @@
+{
+  "id": "dfff73e6-60e6-41b7-b1f5-72a8fb4f4b33",
+  "title": "Why did the authors introduce the Transformer...",
+  "created_at": "2026-11-25T16:41:49.893437+00:00",
+  "updated_at": "2026-11-25T16:41:49.953977+00:00",
+  "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+  "document_title": "Attention is all you need.pdf",
+  "messages": [
+    {
+      "id": "bbaee23b-1345-4eb2-8310-6684fb369e65",
+      "role": "user",
+      "content": "Why did the authors introduce the Transformer?",
+      "timestamp": "2026-11-25T16:41:49.904408+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    },
+    {
+      "id": "aba2fbfa-2983-46f7-a275-7525434cfc35",
+      "role": "assistant",
+      "content": "### Retrieved Technical Evidence\n\n**Passage 1** — *Attention is all you need.pdf* [Page 2, Section: `1 Introduction`] (Relevance Score: 0.502):\n> \"global dependencies between input and output. The Transformer allows for significantly more parallelization and can reach a new state of the art in translation quality after being trained for as little as twelve hours on eight P100 GPUs. 2\"\n\n**Passage 2** — *Attention is all you need.pdf* [Page 1, Section: `Abstract`] (Relevance Score: 0.322):\n> \"score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature. We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data.\"\n\n**Passage 3** — *Attention is all you need.pdf* [Page 5, Section: `3.2.2 Multi-Head Attention`] (Relevance Score: 0.251):\n> \"reduced dimension of each head, the total computational cost is similar to that of single-head attention with full dimensionality. 3.2.3 Applications of Attention in our Model The Transformer uses multi-head attention in three different ways: • In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder. This allows every position in the decoder to attend over all positions in the input sequence. This mimics the typical encoder-decoder attention mechanisms in sequence-to-sequence models such as [38, 2, 9]. • The encoder contains self-attention layers. In a self-attention layer all of the keys, values and queries come from the same place, in this case, the output of the previous layer in the encoder. Each position in the encoder can attend to all positions in the previous layer\"",
+      "timestamp": "2026-11-25T16:41:49.953977+00:00",
+      "evidence": [
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 2,
+          "section_heading": "1 Introduction",
+          "section_type": "introduction",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p2_c9",
+          "text_snippet": "global dependencies between input and output. The Transformer allows for significantly more parallelization and can reach a new state of the art in translation quality after being trained for as little as twelve hours on eight P100 GPUs. 2",
+          "score": 0.5019
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 1,
+          "section_heading": "Abstract",
+          "section_type": "abstract",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p1_c3",
+          "text_snippet": "score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature. We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data.",
+          "score": 0.3219
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 5,
+          "section_heading": "3.2.2 Multi-Head Attention",
+          "section_type": "body",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p5_c22",
+          "text_snippet": "reduced dimension of each head, the total computational cost is similar to that of single-head attention with full dimensionality. 3.2.3 Applications of Attention in our Model The Transformer uses multi-head attention in three different ways: • In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder. This allows every position in the decoder to attend over all positions in the input sequence. This mimics the typical encoder-decoder attention mechanisms in sequence-to-sequence models such as [38, 2, 9]. • The encoder contains self-attention layers. In a self-attention layer all of the keys, values and queries come from the same place, in this case, the output of the previous layer in the encoder. Each position in the encoder can attend to all positions in the previous layer",
+          "score": 0.2513
+        }
+      ],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    }
+  ]
+}

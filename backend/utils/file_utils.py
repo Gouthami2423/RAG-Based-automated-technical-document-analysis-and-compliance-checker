@@ -52,49 +52,28 @@ def generate_document_id() -> str:
 
 
 def is_valid_pdf(filename: str) -> bool:
-    """
-    Check whether a filename ends with .pdf (case-insensitive).
-
-    Note: This checks the extension only. PyMuPDF will validate
-    the actual binary content when it tries to open the file.
-
-    Args:
-        filename: Original filename provided by the user
-
-    Returns:
-        True if the file extension is .pdf
-    """
+    """Check whether a filename ends with .pdf (case-insensitive)."""
     return Path(filename).suffix.lower() == ".pdf"
+
+
+def is_valid_extension(filename: str) -> bool:
+    """Check whether a filename ends with an allowed extension (.pdf, .docx, .txt, .html, .htm)."""
+    from backend.config import ALLOWED_EXTENSIONS
+    return Path(filename).suffix.lower() in ALLOWED_EXTENSIONS
 
 
 def sanitize_filename(filename: str) -> str:
     """
-    Strip dangerous and problematic characters from a filename.
-
-    Rules:
-      - Extract only the basename (removes path traversal)
-      - Replace spaces with underscores
-      - Keep only: letters, digits, underscore, hyphen, dot
-      - Strip leading dots (hidden files on Unix)
-      - Fallback to "document.pdf" if name becomes empty
-
-    Args:
-        filename: Raw filename from the upload
-
-    Returns:
-        Safe filename string
-
-    Examples:
-        "My Paper (2024).pdf"  → "My_Paper_2024.pdf"
-        "../../evil.pdf"       → "evil.pdf"
-        "  .pdf"               → "document.pdf"
+    Strip dangerous and problematic characters from a filename while preserving its extension.
     """
-    name = Path(filename).name           # strip any directory components
-    name = name.replace(" ", "_")        # spaces → underscores
-    name = re.sub(r"[^a-zA-Z0-9_\-.]", "", name)   # remove unsafe chars
-    name = name.lstrip(".")              # remove leading dots
-    if not name or name in {".pdf", "_"}:
-        name = "document.pdf"
+    path_obj = Path(filename)
+    ext = path_obj.suffix.lower()
+    name = path_obj.name
+    name = name.replace(" ", "_")
+    name = re.sub(r"[^a-zA-Z0-9_\-.]", "", name)
+    name = name.lstrip(".")
+    if not name or name in {ext, "_"}:
+        name = f"document{ext if ext else '.pdf'}"
     return name
 
 

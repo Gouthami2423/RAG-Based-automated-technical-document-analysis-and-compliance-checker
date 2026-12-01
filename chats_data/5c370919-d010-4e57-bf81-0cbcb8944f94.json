@@ -1,0 +1,39 @@
+{
+  "id": "5c370919-d010-4e57-bf81-0cbcb8944f94",
+  "title": "What is the main objective?",
+  "created_at": "2026-11-25T16:09:16.057166+00:00",
+  "updated_at": "2026-11-25T16:09:16.107240+00:00",
+  "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+  "document_title": "Attention is all you need.pdf",
+  "messages": [
+    {
+      "id": "c353ba6e-dca5-422b-ae0f-b2d1d0a4bf58",
+      "role": "user",
+      "content": "What is the main objective?",
+      "timestamp": "2026-11-25T16:09:16.063201+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    },
+    {
+      "id": "e9de511e-12a6-4541-a373-9ccc3ad86d99",
+      "role": "assistant",
+      "content": "### Retrieved Technical Evidence\n\n**Passage 1** — *Attention is all you need.pdf* [Page 1, Section: `Abstract`] (Relevance Score: 0.291):\n> \"score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature. We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data.\"",
+      "timestamp": "2026-11-25T16:09:16.107240+00:00",
+      "evidence": [
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 1,
+          "section_heading": "Abstract",
+          "section_type": "abstract",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p1_c3",
+          "text_snippet": "score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature. We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data.",
+          "score": 0.2911
+        }
+      ],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    }
+  ]
+}

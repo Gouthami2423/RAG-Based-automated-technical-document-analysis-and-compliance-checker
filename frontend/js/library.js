@@ -135,11 +135,31 @@ function renderLibraryRows() {
   if (libView === 'table') {
     let rows = '';
     for (const d of filtered) {
+      const ext = (d.original_filename.split('.').pop() || 'pdf').toLowerCase();
+      let fmtBadgeClass = 'fmt-badge-pdf';
+      let fmtLabel = 'PDF';
+      if (ext === 'docx') { fmtBadgeClass = 'fmt-badge-docx'; fmtLabel = 'DOCX'; }
+      else if (ext === 'txt') { fmtBadgeClass = 'fmt-badge-txt'; fmtLabel = 'TXT'; }
+      else if (ext === 'html' || ext === 'htm') { fmtBadgeClass = 'fmt-badge-html'; fmtLabel = 'HTML'; }
+
+      const isCompleted = d.status === 'Completed' || d.status === 'processed';
+      const statusBadge = isCompleted ? `
+        <span class="badge-status badge-status-completed" style="font-size:0.7rem; padding:2px 7px;">
+          <i data-lucide="check" style="width:11px;height:11px;"></i>
+          Indexed
+        </span>
+      ` : `
+        <span class="badge-status badge-status-pending" style="font-size:0.7rem; padding:2px 7px;">
+          <i data-lucide="clock" style="width:11px;height:11px;"></i>
+          Pending
+        </span>
+      `;
+
       rows += `
         <tr style="border-bottom:1px solid var(--color-border-subtle); transition:background var(--transition);" onmouseover="this.style.background='var(--color-panel-elevated)'" onmouseout="this.style.background='transparent'">
           <td style="padding:10px 14px;">
             <div style="display:flex; align-items:center; gap:10px;">
-              <span style="background:rgba(239, 68, 68, 0.15); color:#EF4444; font-weight:700; font-size:0.68rem; padding:3px 6px; border-radius:4px; border:1px solid rgba(239,68,68,0.25);">PDF</span>
+              <span class="fmt-badge ${fmtBadgeClass}">${fmtLabel}</span>
               <div>
                 <div style="font-weight:600; color:var(--color-text); cursor:pointer;" onclick="navigateTo('viewer', '${d.id}')">${escapeHtml(d.original_filename)}</div>
                 <div style="font-size:0.7rem; color:var(--color-text-dim); font-family:monospace;">ID: ${d.id.substring(0, 8)}...</div>
@@ -147,13 +167,14 @@ function renderLibraryRows() {
             </div>
           </td>
           <td style="padding:10px 14px;"><span class="badge-navy blue">${d.document_type === 'research_paper' ? 'Research' : 'Technical'}</span></td>
-          <td style="padding:10px 14px; font-size:0.8rem; color:var(--color-text-muted);">${d.total_pages} pages</td>
-          <td style="padding:10px 14px; font-size:0.8rem; color:var(--color-text-muted);">${formatNumber(d.total_words)} words</td>
+          <td style="padding:10px 14px;">${statusBadge}</td>
+          <td style="padding:10px 14px; font-size:0.8rem; color:var(--color-text-muted);">${d.total_pages} p</td>
+          <td style="padding:10px 14px; font-size:0.8rem; color:var(--color-text-muted);">${formatNumber(d.total_words)} w</td>
           <td style="padding:10px 14px; font-size:0.8rem; color:var(--color-text-muted);">${formatFileSize(d.file_size_bytes)}</td>
           <td style="padding:10px 14px; font-size:0.75rem; color:var(--color-text-dim);">${formatDate(d.upload_time)}</td>
           <td style="padding:10px 14px; text-align:right;">
             <div style="display:inline-flex; align-items:center; justify-content:flex-end; gap:6px;">
-              <button class="btn btn-secondary btn-sm" onclick="startNewChat('${d.id}')" title="Chat with document" style="padding:4px 8px;">
+              <button class="btn btn-secondary btn-sm" onclick="openDocInWorkspace('${d.id}')" title="Analyze & Chat in Workspace" style="padding:4px 8px;">
                 <i data-lucide="message-square" style="width:13px;height:13px;"></i>
               </button>
               <button class="btn btn-primary btn-sm" onclick="navigateTo('viewer', '${d.id}')" style="padding:4px 10px;">
@@ -181,6 +202,7 @@ function renderLibraryRows() {
             <tr style="background:var(--color-panel-elevated); border-bottom:1px solid var(--color-border); font-size:0.74rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--color-text-dim);">
               <th style="padding:10px 14px;">Document</th>
               <th style="padding:10px 14px;">Type</th>
+              <th style="padding:10px 14px;">Status</th>
               <th style="padding:10px 14px;">Pages</th>
               <th style="padding:10px 14px;">Words</th>
               <th style="padding:10px 14px;">Size</th>
@@ -198,10 +220,17 @@ function renderLibraryRows() {
     // Grid View
     let html = '<div class="doc-cards-grid">';
     for (const doc of filtered) {
+      const ext = (doc.original_filename.split('.').pop() || 'pdf').toLowerCase();
+      let fmtBadgeClass = 'fmt-badge-pdf';
+      let fmtLabel = 'PDF';
+      if (ext === 'docx') { fmtBadgeClass = 'fmt-badge-docx'; fmtLabel = 'DOCX'; }
+      else if (ext === 'txt') { fmtBadgeClass = 'fmt-badge-txt'; fmtLabel = 'TXT'; }
+      else if (ext === 'html' || ext === 'htm') { fmtBadgeClass = 'fmt-badge-html'; fmtLabel = 'HTML'; }
+
       html += `
         <div class="doc-card-navy" onclick="navigateTo('viewer', '${doc.id}')">
           <div class="doc-card-header">
-            <div class="doc-card-badge">PDF</div>
+            <span class="fmt-badge ${fmtBadgeClass}">${fmtLabel}</span>
             <span class="badge-navy blue">${doc.document_type === 'research_paper' ? 'Research' : 'Technical'}</span>
           </div>
           <div class="doc-card-title">${escapeHtml(doc.original_filename)}</div>
@@ -213,6 +242,9 @@ function renderLibraryRows() {
           <div class="doc-card-footer" onclick="event.stopPropagation()">
             <span>${formatDate(doc.upload_time)}</span>
             <div style="display:flex; align-items:center; gap:6px;">
+              <button class="btn btn-secondary btn-sm" onclick="openDocInWorkspace('${doc.id}')" title="Analyze & Chat" style="padding:2px 8px;">
+                <i data-lucide="message-square" style="width:12px;height:12px;"></i>
+              </button>
               <button class="btn btn-primary btn-sm" onclick="navigateTo('viewer', '${doc.id}')" style="padding:2px 8px;">Open</button>
               <button class="btn btn-danger-action btn-sm" onclick="promptDeleteDocument('${doc.id}')" title="Delete Document" style="padding:2px 8px; font-size:0.74rem;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:middle;">
@@ -233,6 +265,17 @@ function renderLibraryRows() {
   }
 
   if (window.lucide) lucide.createIcons();
+}
+
+function openDocInWorkspace(docId) {
+  if (window.selectDocumentForAnalysis) {
+    window.selectDocumentForAnalysis(docId);
+  }
+  navigateTo('dashboard');
+}
+
+function startNewChat(docId) {
+  openDocInWorkspace(docId);
 }
 
 let pendingDeleteDocId = null;

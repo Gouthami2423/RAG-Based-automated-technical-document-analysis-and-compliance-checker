@@ -5,11 +5,9 @@
 let currentPage = 'dashboard';
 
 const PAGE_TITLES = {
-  'dashboard':        'Dashboard',
-  'chat':             'Research Assistant',
-  'research-papers':  'Research Papers',
+  'dashboard':        'Workspace & Analysis',
   'document-library': 'Document Library',
-  'viewer':           'Document Workspace',
+  'viewer':           'Document Reader',
   'settings':         'Settings',
 };
 
@@ -185,17 +183,21 @@ async function checkApiHealth() {
 }
 
 function openUploadModal() {
-  navigateTo('research-papers');
-  setTimeout(() => {
-    if (window.showUploadModal) window.showUploadModal();
-  }, 100);
+  if (currentPage !== 'dashboard') {
+    navigateTo('dashboard');
+  }
+  if (window.triggerFileInput) {
+    window.triggerFileInput();
+  }
 }
 
 function startNewChat(docId = null) {
-  navigateTo('chat');
-  setTimeout(() => {
-    if (window.initNewChat) window.initNewChat(docId);
-  }, 50);
+  if (currentPage !== 'dashboard') {
+    navigateTo('dashboard');
+  }
+  if (window.initDedicatedChat) {
+    window.initDedicatedChat(docId);
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {

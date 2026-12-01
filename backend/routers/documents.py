@@ -57,13 +57,18 @@ from backend.models.schemas import (
 )
 from backend.services.pdf_service import (
     delete_document,
+    extract_document_text,
     extract_pdf_text,
     load_all_documents,
     load_document,
+    update_document_status,
 )
+from backend.services.chroma_service import index_document_in_chroma
+from backend.services.analysis_service import analyze_technical_document, evaluate_compliance
 from backend.utils.file_utils import (
     generate_document_id,
     get_stored_filename,
+    is_valid_extension,
     is_valid_pdf,
 )
 
@@ -122,18 +127,18 @@ async def upload_document(
                    f"Must be one of: {', '.join(ALLOWED_DOC_TYPES)}",
         )
 
-    # Validate PDF extension
-    if not is_valid_pdf(original_filename):
+    # Validate allowed extensions (.pdf, .docx, .txt, .html, .htm)
+    if not is_valid_extension(original_filename):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Only PDF files are accepted. "
-                   f"File '{original_filename}' does not have a .pdf extension.",
+            detail=f"Unsupported file format. Supported formats: .pdf, .docx, .txt, .html, .htm. "
+                   f"File '{original_filename}' is not supported.",
         )
 
     # ── Read file content ─────────────────────────────────────
     # We read the entire file into memory to:
     #   1. Check the file size
-    #   2. Check the PDF magic bytes (%PDF header)
+    #   2. Check magic bytes / content integrity
     #   3. Write it to disk
     try:
         file_content = await file.read()
@@ -162,16 +167,17 @@ async def upload_document(
             ),
         )
 
-    # Validate actual PDF content (magic bytes)
-    # Every valid PDF file starts with the bytes: %PDF
-    # This catches files renamed to .pdf that aren't actually PDFs.
-    if not file_content.startswith(b"%PDF"):
+    # Validate file signature by format
+    ext = Path(original_filename).suffix.lower()
+    if ext == ".pdf" and not file_content.startswith(b"%PDF"):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=(
-                "The file does not appear to be a valid PDF. "
-                "Please upload a genuine PDF document."
-            ),
+            detail="The file does not appear to be a valid PDF. Please upload a genuine PDF document.",
+        )
+    elif ext == ".docx" and not file_content.startswith(b"PK"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The file does not appear to be a valid Word document (.docx).",
         )
 
     # ── Generate document ID and filenames ────────────────────
@@ -208,16 +214,16 @@ async def upload_document(
             detail="Failed to save the uploaded file. Please try again.",
         )
 
-    # ── Extract PDF text ──────────────────────────────────────
-    # This calls our existing pdf_service which uses PyMuPDF.
-    # It extracts text from every page and saves a JSON file.
+    # ── Extract text page-by-page ──────────────────────────────
     try:
-        document_detail = extract_pdf_text(
+        document_detail = extract_document_text(
             file_path=upload_path,
             doc_id=doc_id,
             original_filename=original_filename,
             file_size=file_size,
             document_type=document_type,
+            index_chroma=False,
+            status="Uploaded - Pending Analysis",
         )
 
         # Build a lightweight summary for the response
@@ -241,8 +247,8 @@ async def upload_document(
         return UploadResponse(
             success=True,
             message=(
-                f"'{original_filename}' processed successfully. "
-                f"{document_detail.total_pages} pages extracted."
+                f"'{original_filename}' uploaded successfully. "
+                f"{document_detail.total_pages} pages extracted. Ready for analysis."
             ),
             document=summary,
         )
@@ -403,4 +409,215 @@ async def delete_document_endpoint(document_id: str):
         "message": f"Document '{document_id}' and all associated assets deleted successfully.",
         "id": document_id,
     }
+
+
+# ─────────────────────────────────────────────────────────────
+# ENDPOINT: Start Analysis for a single document
+# POST /api/documents/{document_id}/start-analysis
+# ─────────────────────────────────────────────────────────────
+@router.post(
+    "/documents/{document_id}/start-analysis",
+    summary="Chunk text, index ChromaDB embeddings, run technical & compliance analysis",
+)
+async def start_single_document_analysis(document_id: str):
+    """
+    Execute full RAG processing pipeline:
+      1. Load extracted document
+      2. Split text into chunks & compute 64-dim embeddings
+      3. Index chunks into ChromaDB persistent collection
+      4. Run deep technical inspection (inconsistencies, missing info, unsupported claims)
+      5. Run standards compliance evaluation (REQ-01 to REQ-05)
+      6. Update status to 'Completed'
+    """
+    doc = load_document(document_id)
+    if not doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document '{document_id}' not found.",
+        )
+
+    logger.info(f"Starting analysis for document: '{doc.original_filename}' ({document_id})")
+
+    # 1. Chunk and index into ChromaDB
+    try:
+        indexed_chunks = index_document_in_chroma(doc.id, doc.original_filename, doc.pages)
+    except Exception as exc:
+        logger.error(f"Failed to index {document_id} into ChromaDB: {exc}")
+        indexed_chunks = 0
+
+    # 2. Run technical analysis
+    analysis_report = analyze_technical_document(document_id)
+
+    # 3. Run compliance evaluation
+    compliance_report = evaluate_compliance(document_id)
+
+    # 4. Mark status as Completed
+    update_document_status(document_id, "Completed")
+
+    return {
+        "success": True,
+        "document_id": document_id,
+        "filename": doc.original_filename,
+        "status": "Completed",
+        "indexed_chunks": indexed_chunks,
+        "analysis": analysis_report,
+        "compliance": compliance_report,
+    }
+
+
+# ─────────────────────────────────────────────────────────────
+# ENDPOINT: Start Analysis for all pending documents
+# POST /api/documents/start-analysis
+# ─────────────────────────────────────────────────────────────
+@router.post(
+    "/documents/start-analysis",
+    summary="Batch analyze all uploaded documents and index them in ChromaDB",
+)
+async def start_batch_analysis():
+    """
+    Run pipeline on all documents that have status 'Uploaded - Pending Analysis'
+    or process all available documents.
+    """
+    summaries = load_all_documents()
+    if not summaries:
+        return {
+            "success": True,
+            "message": "No documents found to analyze.",
+            "processed_count": 0,
+            "results": [],
+        }
+
+    results = []
+    for s in summaries:
+        doc = load_document(s.id)
+        if not doc:
+            continue
+
+        try:
+            indexed = index_document_in_chroma(doc.id, doc.original_filename, doc.pages)
+            ana = analyze_technical_document(doc.id)
+            comp = evaluate_compliance(doc.id)
+            update_document_status(doc.id, "Completed")
+
+            results.append({
+                "document_id": doc.id,
+                "filename": doc.original_filename,
+                "status": "Completed",
+                "indexed_chunks": indexed,
+                "analysis": ana,
+                "compliance": comp,
+            })
+        except Exception as err:
+            logger.error(f"Error analyzing document {doc.id}: {err}")
+            results.append({
+                "document_id": doc.id,
+                "filename": doc.original_filename,
+                "status": "error",
+                "error": str(err),
+            })
+
+    return {
+        "success": True,
+        "processed_count": len(results),
+        "results": results,
+    }
+
+
+# ─────────────────────────────────────────────────────────────
+# ENDPOINT: Get full analysis & compliance report for a document
+# GET /api/documents/{document_id}/analysis-full
+# ─────────────────────────────────────────────────────────────
+@router.get(
+    "/documents/{document_id}/analysis-full",
+    summary="Get combined technical analysis and compliance report",
+)
+async def get_document_full_analysis(document_id: str):
+    doc = load_document(document_id)
+    if not doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document '{document_id}' not found.",
+        )
+
+    analysis_report = analyze_technical_document(document_id)
+    compliance_report = evaluate_compliance(document_id)
+
+    return {
+        "document_id": document_id,
+        "filename": doc.original_filename,
+        "status": doc.status,
+        "analysis": analysis_report,
+        "compliance": compliance_report,
+    }
+
+
+# ─────────────────────────────────────────────────────────────
+# ENDPOINT: Index a single document into ChromaDB
+# POST /api/documents/{document_id}/index
+# ─────────────────────────────────────────────────────────────
+@router.post(
+    "/documents/{document_id}/index",
+    summary="Index an extracted document into ChromaDB vector database",
+)
+async def index_document(document_id: str):
+    """
+    Splits document pages into section-aware chunks, generates embeddings,
+    and stores them into the persistent ChromaDB collection.
+    """
+    doc = load_document(document_id)
+    if not doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document '{document_id}' not found.",
+        )
+
+    try:
+        indexed_count = index_document_in_chroma(doc.id, doc.original_filename, doc.pages)
+        update_document_status(doc.id, "Indexed")
+        return {
+            "success": True,
+            "document_id": doc.id,
+            "filename": doc.original_filename,
+            "status": "Indexed",
+            "indexed_chunks": indexed_count,
+            "message": f"Successfully indexed {indexed_count} chunks into ChromaDB.",
+        }
+    except Exception as exc:
+        logger.error(f"Failed to index document {document_id}: {exc}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Indexing failed: {exc}",
+        )
+
+
+# ─────────────────────────────────────────────────────────────
+# ENDPOINT: Get document processing & indexing status
+# GET /api/documents/{document_id}/status
+# ─────────────────────────────────────────────────────────────
+@router.get(
+    "/documents/{document_id}/status",
+    summary="Get document processing and indexing status",
+)
+async def get_document_status(document_id: str):
+    """
+    Returns the current lifecycle status of a document:
+    Uploaded, Extracted, or Indexed.
+    """
+    doc = load_document(document_id)
+    if not doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document '{document_id}' not found.",
+        )
+
+    return {
+        "document_id": doc.id,
+        "filename": doc.original_filename,
+        "status": doc.status,
+        "total_pages": doc.total_pages,
+        "total_words": doc.total_words,
+        "document_type": doc.document_type,
+        "upload_time": doc.upload_time,
+    }
+
 

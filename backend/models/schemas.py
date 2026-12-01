@@ -65,7 +65,7 @@ class DocumentSummary(BaseModel):
     total_words: int
     upload_time: str    = Field(..., description="ISO 8601 timestamp")
     document_type: str  = Field(..., description="'research_paper' or 'technical_document'")
-    status: str         = Field(..., description="'processed' or 'error'")
+    status: str         = Field("Uploaded - Pending Analysis", description="'Uploaded - Pending Analysis', 'Completed', or 'processed'")
 
 
 # ─────────────────────────────────────────────────────────────
@@ -124,8 +124,11 @@ class RetrievedEvidence(BaseModel):
     document_id: str
     document_title: str
     page_number: int
+    section_heading: str = "Body Text"
+    section_type: str = "body"
+    chunk_id: str = ""
     text_snippet: str
-    score: float = Field(..., description="BM25/TF-IDF relevance score")
+    score: float = Field(..., description="Relevance / similarity score")
 
 
 class ChatMessage(BaseModel):

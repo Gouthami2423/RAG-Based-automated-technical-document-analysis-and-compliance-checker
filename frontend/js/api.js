@@ -49,6 +49,15 @@ const api = {
   deleteDocument: (id) => request(`/documents/${id}`, {
     method: 'DELETE',
   }),
+  startAnalysis: (id) => request(`/documents/${id}/start-analysis`, {
+    method: 'POST',
+  }),
+  startBatchAnalysis: () => request('/documents/start-analysis', {
+    method: 'POST',
+  }),
+  getFullAnalysis: (id) => request(`/documents/${id}/analysis-full`),
+  getAnalysisReport: (id) => request(`/analysis/${id}`),
+  getComplianceReport: (id) => request(`/compliance/${id}`),
 
   // Chats
   getChats: () => request('/chats'),
@@ -62,6 +71,11 @@ const api = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ content, document_id: documentId }),
+  }),
+  askChat: (query, documentId, conversationId) => request('/chats/ask', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, document_id: documentId, conversation_id: conversationId }),
   }),
   renameChat: (chatId, title) => request(`/chats/${chatId}`, {
     method: 'PATCH',
