@@ -35,11 +35,6 @@
    the browser "it's OK, I allow requests from that origin."
    CORSMiddleware adds these headers automatically.
 
-   📌 VIVA QUESTION: "What CORS headers does the server send?"
-      Access-Control-Allow-Origin: http://localhost:5500
-      Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS
-      Access-Control-Allow-Headers: *
-
 📚 WHAT IS MIDDLEWARE?
    Middleware is code that runs BEFORE every request reaches
    your endpoint (or AFTER every response leaves it). Think of
