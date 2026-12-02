@@ -35,10 +35,6 @@
    the browser "it's OK, I allow requests from that origin."
    CORSMiddleware adds these headers automatically.
 
-   📌 VIVA QUESTION: "What CORS headers does the server send?"
-      Access-Control-Allow-Origin: http://localhost:5500
-      Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS
-      Access-Control-Allow-Headers: *
 
 📚 WHAT IS MIDDLEWARE?
    Middleware is code that runs BEFORE every request reaches
@@ -78,7 +74,14 @@
 """
 
 import logging
+import sys
 from contextlib import asynccontextmanager
+from pathlib import Path
+
+# Allow running directly via `python backend/main.py` (Run Python File button)
+_ROOT_DIR = str(Path(__file__).resolve().parent.parent)
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -192,6 +195,16 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def disable_static_app_cache(request, call_next):
+    """Ensure updated frontend HTML/JS/CSS files are always loaded fresh without browser cache staleness."""
+    response = await call_next(request)
+    if request.url.path.startswith("/app"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
+
 # ─────────────────────────────────────────────────────────────
 # STATIC FILES — serve the frontend
 # StaticFiles scans the given directory and serves any file
@@ -249,3 +262,9 @@ app.include_router(analysis_router, prefix="/api")
 # Convenience alias for testing without /api prefix
 from backend.routers.chats import retrieval_test_endpoint
 app.post("/retrieval/test", include_in_schema=False)(retrieval_test_endpoint)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("backend.main:app", host="127.0.0.1", port=8000, reload=True)

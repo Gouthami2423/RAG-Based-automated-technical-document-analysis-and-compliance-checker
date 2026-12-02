@@ -1,0 +1,87 @@
+{
+  "id": "7edcae09-b5bc-4d2b-a8a5-19dc30f69f91",
+  "title": "Summarize the main findings and methodology o...",
+  "created_at": "2026-12-02T12:49:49.048640+00:00",
+  "updated_at": "2026-12-02T12:50:02.346636+00:00",
+  "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+  "document_title": "Attention is all you need.pdf",
+  "messages": [
+    {
+      "id": "885cbde6-a192-466b-a265-2cce14428205",
+      "role": "user",
+      "content": "Summarize the main findings and methodology of the document.",
+      "timestamp": "2026-12-02T12:49:49.066035+00:00",
+      "evidence": [],
+      "document_id": "80c14174-74b2-4852-9480-2c58435111e0",
+      "document_title": "quantum_computing_benchmarks.txt"
+    },
+    {
+      "id": "704208b6-e859-49f4-94f1-708634f54fc2",
+      "role": "assistant",
+      "content": "**Insufficient evidence in the uploaded documents.**\n\nNo relevant technical passage matching your query was found in the indexed document(s) with a similarity score meeting the relevance threshold (>= 0.20).",
+      "timestamp": "2026-12-02T12:49:51.234739+00:00",
+      "evidence": [],
+      "document_id": "80c14174-74b2-4852-9480-2c58435111e0",
+      "document_title": "quantum_computing_benchmarks.txt"
+    },
+    {
+      "id": "b39bdc8d-db20-4441-bcd6-10219cb01ec4",
+      "role": "user",
+      "content": "Summarize the main findings and methodology of the document.",
+      "timestamp": "2026-12-02T12:50:01.790453+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    },
+    {
+      "id": "062d34ab-cfb4-400f-bcd0-2286f74243a2",
+      "role": "assistant",
+      "content": "### Retrieved Technical Evidence\n\n**Passage 1** — *Attention is all you need.pdf* [Page 7, Section: `5 Training (Methodology)`] (Relevance Score: 0.511):\n> \"This section describes the training regime for our models.\"\n\n**Passage 2** — *Attention is all you need.pdf* [Page 8, Section: `5.4 Regularization`] (Relevance Score: 0.418):\n> \"Table 2: The Transformer achieves better BLEU scores than previous state-of-the-art models on the English-to-German and English-to-French newstest2014 tests at a fraction of the training cost. Model BLEU Training Cost (FLOPs) EN-DE EN-FR EN-DE EN-FR ByteNet [18] 23.75 Deep-Att + PosUnk [39] 39.2 1.0 · 1020\"\n\n**Passage 3** — *Attention is all you need.pdf* [Page 3, Section: `3.2 Attention`] (Relevance Score: 0.409):\n> \"An attention function can be described as mapping a query and a set of key-value pairs to an output, where the query, keys, values, and output are all vectors. The output is computed as a weighted sum 3\"\n\n**Passage 4** — *Attention is all you need.pdf* [Page 9, Section: `6.3 English Constituency Parsing Results`] (Relevance Score: 0.405):\n> \"setting. We performed only a small number of experiments to select the dropout, both attention and residual (section 5.4), learning rates and beam size on the Section 22 development set, all other parameters remained unchanged from the English-to-German base translation model. During inference, we 9\"",
+      "timestamp": "2026-12-02T12:50:02.346636+00:00",
+      "evidence": [
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 7,
+          "section_heading": "5 Training (Methodology)",
+          "section_type": "methodology",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p7_c33",
+          "text_snippet": "This section describes the training regime for our models.",
+          "score": 0.5114
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 8,
+          "section_heading": "5.4 Regularization",
+          "section_type": "methodology",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p8_c38",
+          "text_snippet": "Table 2: The Transformer achieves better BLEU scores than previous state-of-the-art models on the English-to-German and English-to-French newstest2014 tests at a fraction of the training cost. Model BLEU Training Cost (FLOPs) EN-DE EN-FR EN-DE EN-FR ByteNet [18] 23.75 Deep-Att + PosUnk [39] 39.2 1.0 · 1020",
+          "score": 0.4176
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 3,
+          "section_heading": "3.2 Attention",
+          "section_type": "architecture",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p3_c16",
+          "text_snippet": "An attention function can be described as mapping a query and a set of key-value pairs to an output, where the query, keys, values, and output are all vectors. The output is computed as a weighted sum 3",
+          "score": 0.4094
+        },
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 9,
+          "section_heading": "6.3 English Constituency Parsing Results",
+          "section_type": "results",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p9_c48",
+          "text_snippet": "setting. We performed only a small number of experiments to select the dropout, both attention and residual (section 5.4), learning rates and beam size on the Section 22 development set, all other parameters remained unchanged from the English-to-German base translation model. During inference, we 9",
+          "score": 0.405
+        }
+      ],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    }
+  ]
+}

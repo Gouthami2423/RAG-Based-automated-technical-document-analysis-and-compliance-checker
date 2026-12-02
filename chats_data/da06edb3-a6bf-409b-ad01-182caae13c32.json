@@ -1,0 +1,57 @@
+{
+  "id": "da06edb3-a6bf-409b-ad01-182caae13c32",
+  "title": "Summarize the document methodology and findin...",
+  "created_at": "2026-12-02T12:10:31.536103+00:00",
+  "updated_at": "2026-12-02T12:10:44.354320+00:00",
+  "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+  "document_title": "Attention is all you need.pdf",
+  "messages": [
+    {
+      "id": "3f11dbab-978b-4adf-974a-3cde47e3780c",
+      "role": "user",
+      "content": "Summarize the document methodology and findings.",
+      "timestamp": "2026-12-02T12:10:31.549303+00:00",
+      "evidence": [],
+      "document_id": "0b479b96-7690-4082-83a8-f434b833d3fd",
+      "document_title": null
+    },
+    {
+      "id": "cd2013c9-0962-47ec-bb51-877e0906c1af",
+      "role": "assistant",
+      "content": "**Insufficient evidence in the uploaded documents.**\n\nNo relevant technical passage matching your query was found in the indexed document(s) with a similarity score meeting the relevance threshold (>= 0.20).",
+      "timestamp": "2026-12-02T12:10:31.814422+00:00",
+      "evidence": [],
+      "document_id": "0b479b96-7690-4082-83a8-f434b833d3fd",
+      "document_title": null
+    },
+    {
+      "id": "21e115c1-a4e6-4e5a-9cef-4d468757ebe8",
+      "role": "user",
+      "content": "Summarize the document methodology and findings.",
+      "timestamp": "2026-12-02T12:10:43.789045+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    },
+    {
+      "id": "b8f8ff55-12d7-41f9-924f-a4a41cf40f1b",
+      "role": "assistant",
+      "content": "### Retrieved Technical Evidence\n\n**Passage 1** — *Attention is all you need.pdf* [Page 1, Section: `Document Content`] (Relevance Score: 0.260):\n> \"Provided proper attribution is provided, Google hereby grants permission to reproduce the tables and figures in this paper solely for use in journalistic or scholarly works. Attention Is All You Need Ashish Vaswani∗ Google Brain avaswani@google.com Noam Shazeer∗ Google Brain noam@google.com Niki Parmar∗ Google Research nikip@google.com Jakob Uszkoreit∗ Google Research usz@google.com Llion Jones∗ Google Research llion@google.com Aidan N. Gomez∗† University of Toronto aidan@cs.toronto.edu Łukasz Kaiser∗ Google Brain lukaszkaiser@google.com Illia Polosukhin∗‡ illia.polosukhin@gmail.com\"",
+      "timestamp": "2026-12-02T12:10:44.354320+00:00",
+      "evidence": [
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 1,
+          "section_heading": "Document Content",
+          "section_type": "body",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p1_c1",
+          "text_snippet": "Provided proper attribution is provided, Google hereby grants permission to reproduce the tables and figures in this paper solely for use in journalistic or scholarly works. Attention Is All You Need Ashish Vaswani∗ Google Brain avaswani@google.com Noam Shazeer∗ Google Brain noam@google.com Niki Parmar∗ Google Research nikip@google.com Jakob Uszkoreit∗ Google Research usz@google.com Llion Jones∗ Google Research llion@google.com Aidan N. Gomez∗† University of Toronto aidan@cs.toronto.edu Łukasz Kaiser∗ Google Brain lukaszkaiser@google.com Illia Polosukhin∗‡ illia.polosukhin@gmail.com",
+          "score": 0.2602
+        }
+      ],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    }
+  ]
+}

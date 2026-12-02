@@ -3,7 +3,10 @@
  * Connects frontend to the FastAPI backend for documents, stats, and chats.
  */
 
-const API_BASE = 'http://127.0.0.1:8000/api';
+const API_BASE =
+  window.location.protocol.startsWith('http') && window.location.port === '8000'
+    ? `${window.location.origin}/api`
+    : 'http://127.0.0.1:8000/api';
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;

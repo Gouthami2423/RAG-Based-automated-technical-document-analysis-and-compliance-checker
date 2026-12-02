@@ -1,0 +1,39 @@
+{
+  "id": "e85ccdbc-b190-465e-99ec-85228a1944b6",
+  "title": "Summarize the document methodology and findin...",
+  "created_at": "2026-12-02T12:09:09.002732+00:00",
+  "updated_at": "2026-12-02T12:09:10.315178+00:00",
+  "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+  "document_title": "Attention is all you need.pdf",
+  "messages": [
+    {
+      "id": "9aff4bc2-8b33-48ce-8dae-5e66c0135b13",
+      "role": "user",
+      "content": "Summarize the document methodology and findings.",
+      "timestamp": "2026-12-02T12:09:09.013024+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    },
+    {
+      "id": "051e4836-fea6-42af-81e0-c922b721a372",
+      "role": "assistant",
+      "content": "### Retrieved Technical Evidence\n\n**Passage 1** — *Attention is all you need.pdf* [Page 1, Section: `Document Content`] (Relevance Score: 0.260):\n> \"Provided proper attribution is provided, Google hereby grants permission to reproduce the tables and figures in this paper solely for use in journalistic or scholarly works. Attention Is All You Need Ashish Vaswani∗ Google Brain avaswani@google.com Noam Shazeer∗ Google Brain noam@google.com Niki Parmar∗ Google Research nikip@google.com Jakob Uszkoreit∗ Google Research usz@google.com Llion Jones∗ Google Research llion@google.com Aidan N. Gomez∗† University of Toronto aidan@cs.toronto.edu Łukasz Kaiser∗ Google Brain lukaszkaiser@google.com Illia Polosukhin∗‡ illia.polosukhin@gmail.com\"",
+      "timestamp": "2026-12-02T12:09:10.315178+00:00",
+      "evidence": [
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 1,
+          "section_heading": "Document Content",
+          "section_type": "body",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p1_c1",
+          "text_snippet": "Provided proper attribution is provided, Google hereby grants permission to reproduce the tables and figures in this paper solely for use in journalistic or scholarly works. Attention Is All You Need Ashish Vaswani∗ Google Brain avaswani@google.com Noam Shazeer∗ Google Brain noam@google.com Niki Parmar∗ Google Research nikip@google.com Jakob Uszkoreit∗ Google Research usz@google.com Llion Jones∗ Google Research llion@google.com Aidan N. Gomez∗† University of Toronto aidan@cs.toronto.edu Łukasz Kaiser∗ Google Brain lukaszkaiser@google.com Illia Polosukhin∗‡ illia.polosukhin@gmail.com",
+          "score": 0.2602
+        }
+      ],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    }
+  ]
+}

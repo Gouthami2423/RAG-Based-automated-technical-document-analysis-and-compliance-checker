@@ -24,8 +24,7 @@ from backend.models.schemas import (
     ConversationSummary,
     RetrievedEvidence,
 )
-from backend.services.chroma_service import query_chroma
-from backend.services.llm_service import generate_rag_response
+from backend.services.chroma_service import get_document_chunk_count, get_uploaded_collection, query_chroma
 from backend.services.pdf_service import load_all_documents, load_document
 
 logger = logging.getLogger(__name__)
@@ -101,7 +100,15 @@ def retrieve_evidence(query: str, document_id: str | None = None, max_results: i
         combined_results.sort(key=lambda x: x.score, reverse=True)
         return combined_results[:max_results]
 
-    # 2. Fallback: BM25 term weighting only when ChromaDB has no matches or is unindexed
+    # 2. Fallback: BM25 term weighting ONLY when ChromaDB has 0 indexed chunks for the requested scope
+    has_indexed_vectors = (
+        get_document_chunk_count(document_id) > 0
+        if document_id
+        else get_uploaded_collection().count() > 0
+    )
+    if has_indexed_vectors:
+        return []
+
     target_docs = []
     if document_id:
         doc = load_document(document_id)
@@ -352,7 +359,7 @@ def add_message_to_conversation(
         role="assistant",
         content=assistant_content,
         timestamp=datetime.now(timezone.utc).isoformat(),
-        evidence=evidence,
+        evidence=filtered_evidence,
         document_id=active_doc_id,
         document_title=doc_title,
     )

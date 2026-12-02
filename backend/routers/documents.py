@@ -63,7 +63,7 @@ from backend.services.pdf_service import (
     load_document,
     update_document_status,
 )
-from backend.services.chroma_service import index_document_in_chroma
+from backend.services.chroma_service import get_document_chunk_count, index_document_in_chroma
 from backend.services.analysis_service import analyze_technical_document, evaluate_compliance
 from backend.utils.file_utils import (
     generate_document_id,
@@ -396,7 +396,14 @@ async def delete_document_endpoint(document_id: str):
       - Keeps other documents strictly untouched
     """
     logger.info(f"Received request to delete document: '{document_id}'")
-    success = delete_document(document_id)
+    try:
+        success = delete_document(document_id)
+    except Exception as exc:
+        logger.error(f"Document deletion failed for '{document_id}': {exc}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to delete document '{document_id}': {exc}",
+        )
 
     if not success:
         raise HTTPException(
@@ -404,10 +411,13 @@ async def delete_document_endpoint(document_id: str):
             detail=f"Document '{document_id}' not found.",
         )
 
+    remaining_chunks = get_document_chunk_count(document_id)
     return {
         "success": True,
-        "message": f"Document '{document_id}' and all associated assets deleted successfully.",
+        "deleted": True,
         "id": document_id,
+        "remaining_vectors": remaining_chunks,
+        "message": f"Document '{document_id}' and all associated assets deleted successfully.",
     }
 
 
@@ -423,11 +433,11 @@ async def start_single_document_analysis(document_id: str):
     """
     Execute full RAG processing pipeline:
       1. Load extracted document
-      2. Split text into chunks & compute 64-dim embeddings
+      2. Split text into chunks & compute 384-dim embeddings
       3. Index chunks into ChromaDB persistent collection
       4. Run deep technical inspection (inconsistencies, missing info, unsupported claims)
       5. Run standards compliance evaluation (REQ-01 to REQ-05)
-      6. Update status to 'Completed'
+      6. Update status to 'Completed' (or report clear indexing error)
     """
     doc = load_document(document_id)
     if not doc:
@@ -439,11 +449,19 @@ async def start_single_document_analysis(document_id: str):
     logger.info(f"Starting analysis for document: '{doc.original_filename}' ({document_id})")
 
     # 1. Chunk and index into ChromaDB
+    indexing_error = None
     try:
-        indexed_chunks = index_document_in_chroma(doc.id, doc.original_filename, doc.pages)
+        indexed_chunks = index_document_in_chroma(
+            doc.id,
+            doc.original_filename,
+            doc.pages,
+            file_type=Path(doc.original_filename).suffix.lstrip(".").lower() or "pdf",
+            document_type=doc.document_type,
+        )
     except Exception as exc:
         logger.error(f"Failed to index {document_id} into ChromaDB: {exc}")
         indexed_chunks = 0
+        indexing_error = str(exc)
 
     # 2. Run technical analysis
     analysis_report = analyze_technical_document(document_id)
@@ -451,15 +469,20 @@ async def start_single_document_analysis(document_id: str):
     # 3. Run compliance evaluation
     compliance_report = evaluate_compliance(document_id)
 
-    # 4. Mark status as Completed
-    update_document_status(document_id, "Completed")
+    # 4. Update status accurately based on indexing outcome
+    if indexing_error or indexed_chunks == 0:
+        final_status = "Extracted - Indexing Failed"
+    else:
+        final_status = "Completed"
+    update_document_status(document_id, final_status)
 
     return {
-        "success": True,
+        "success": indexing_error is None,
         "document_id": document_id,
         "filename": doc.original_filename,
-        "status": "Completed",
+        "status": final_status,
         "indexed_chunks": indexed_chunks,
+        "indexing_error": indexing_error,
         "analysis": analysis_report,
         "compliance": compliance_report,
     }
@@ -475,8 +498,7 @@ async def start_single_document_analysis(document_id: str):
 )
 async def start_batch_analysis():
     """
-    Run pipeline on all documents that have status 'Uploaded - Pending Analysis'
-    or process all available documents.
+    Run pipeline on all uploaded documents in the library.
     """
     summaries = load_all_documents()
     if not summaries:
@@ -494,21 +516,29 @@ async def start_batch_analysis():
             continue
 
         try:
-            indexed = index_document_in_chroma(doc.id, doc.original_filename, doc.pages)
+            indexed = index_document_in_chroma(
+                doc.id,
+                doc.original_filename,
+                doc.pages,
+                file_type=Path(doc.original_filename).suffix.lstrip(".").lower() or "pdf",
+                document_type=doc.document_type,
+            )
             ana = analyze_technical_document(doc.id)
             comp = evaluate_compliance(doc.id)
-            update_document_status(doc.id, "Completed")
+            doc_status = "Completed" if indexed > 0 else "Extracted - Indexing Failed"
+            update_document_status(doc.id, doc_status)
 
             results.append({
                 "document_id": doc.id,
                 "filename": doc.original_filename,
-                "status": "Completed",
+                "status": doc_status,
                 "indexed_chunks": indexed,
                 "analysis": ana,
                 "compliance": comp,
             })
         except Exception as err:
             logger.error(f"Error analyzing document {doc.id}: {err}")
+            update_document_status(doc.id, "Extracted - Indexing Failed")
             results.append({
                 "document_id": doc.id,
                 "filename": doc.original_filename,
@@ -561,7 +591,7 @@ async def get_document_full_analysis(document_id: str):
 )
 async def index_document(document_id: str):
     """
-    Splits document pages into section-aware chunks, generates embeddings,
+    Splits document pages into section-aware chunks, generates 384-dim embeddings,
     and stores them into the persistent ChromaDB collection.
     """
     doc = load_document(document_id)
@@ -572,7 +602,19 @@ async def index_document(document_id: str):
         )
 
     try:
-        indexed_count = index_document_in_chroma(doc.id, doc.original_filename, doc.pages)
+        indexed_count = index_document_in_chroma(
+            doc.id,
+            doc.original_filename,
+            doc.pages,
+            file_type=Path(doc.original_filename).suffix.lstrip(".").lower() or "pdf",
+            document_type=doc.document_type,
+        )
+        if indexed_count == 0:
+            update_document_status(doc.id, "Extracted - Indexing Failed")
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Document contains no extractable text chunks to index.",
+            )
         update_document_status(doc.id, "Indexed")
         return {
             "success": True,
@@ -582,8 +624,11 @@ async def index_document(document_id: str):
             "indexed_chunks": indexed_count,
             "message": f"Successfully indexed {indexed_count} chunks into ChromaDB.",
         }
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.error(f"Failed to index document {document_id}: {exc}")
+        update_document_status(doc.id, "Extracted - Indexing Failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Indexing failed: {exc}",
@@ -600,8 +645,7 @@ async def index_document(document_id: str):
 )
 async def get_document_status(document_id: str):
     """
-    Returns the current lifecycle status of a document:
-    Uploaded, Extracted, or Indexed.
+    Returns the current lifecycle status and live ChromaDB chunk count of a document.
     """
     doc = load_document(document_id)
     if not doc:
@@ -610,10 +654,13 @@ async def get_document_status(document_id: str):
             detail=f"Document '{document_id}' not found.",
         )
 
+    chunk_count = get_document_chunk_count(doc.id)
     return {
         "document_id": doc.id,
         "filename": doc.original_filename,
         "status": doc.status,
+        "is_indexed": chunk_count > 0,
+        "indexed_chunks": chunk_count,
         "total_pages": doc.total_pages,
         "total_words": doc.total_words,
         "document_type": doc.document_type,

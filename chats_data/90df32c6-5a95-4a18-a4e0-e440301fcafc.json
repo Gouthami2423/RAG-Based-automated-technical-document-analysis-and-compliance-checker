@@ -1,0 +1,57 @@
+{
+  "id": "90df32c6-5a95-4a18-a4e0-e440301fcafc",
+  "title": "Summarize the main findings and methodology o...",
+  "created_at": "2026-12-02T12:26:47.632551+00:00",
+  "updated_at": "2026-12-02T12:27:03.549762+00:00",
+  "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+  "document_title": "Attention is all you need.pdf",
+  "messages": [
+    {
+      "id": "bb28cb25-1f4d-4610-bdc6-39799a1d8677",
+      "role": "user",
+      "content": "Summarize the main findings and methodology of the document.",
+      "timestamp": "2026-12-02T12:26:47.641755+00:00",
+      "evidence": [],
+      "document_id": "80c14174-74b2-4852-9480-2c58435111e0",
+      "document_title": "quantum_computing_benchmarks.txt"
+    },
+    {
+      "id": "745e322c-fe6a-42b0-a9f8-2ce79da4deca",
+      "role": "assistant",
+      "content": "**Insufficient evidence in the uploaded documents.**\n\nNo relevant technical passage matching your query was found in the indexed document(s) with a similarity score meeting the relevance threshold (>= 0.20).",
+      "timestamp": "2026-12-02T12:26:50.033351+00:00",
+      "evidence": [],
+      "document_id": "80c14174-74b2-4852-9480-2c58435111e0",
+      "document_title": "quantum_computing_benchmarks.txt"
+    },
+    {
+      "id": "78490738-a334-43d3-96fa-a285462d0e9c",
+      "role": "user",
+      "content": "Summarize the main findings and methodology of the document.",
+      "timestamp": "2026-12-02T12:27:03.317654+00:00",
+      "evidence": [],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    },
+    {
+      "id": "5cb946fc-3bc3-4afc-94e9-10f0610c54a1",
+      "role": "assistant",
+      "content": "### Retrieved Technical Evidence\n\n**Passage 1** — *Attention is all you need.pdf* [Page 1, Section: `Document Content`] (Relevance Score: 0.247):\n> \"Provided proper attribution is provided, Google hereby grants permission to reproduce the tables and figures in this paper solely for use in journalistic or scholarly works. Attention Is All You Need Ashish Vaswani∗ Google Brain avaswani@google.com Noam Shazeer∗ Google Brain noam@google.com Niki Parmar∗ Google Research nikip@google.com Jakob Uszkoreit∗ Google Research usz@google.com Llion Jones∗ Google Research llion@google.com Aidan N. Gomez∗† University of Toronto aidan@cs.toronto.edu Łukasz Kaiser∗ Google Brain lukaszkaiser@google.com Illia Polosukhin∗‡ illia.polosukhin@gmail.com\"",
+      "timestamp": "2026-12-02T12:27:03.549762+00:00",
+      "evidence": [
+        {
+          "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+          "document_title": "Attention is all you need.pdf",
+          "page_number": 1,
+          "section_heading": "Document Content",
+          "section_type": "body",
+          "chunk_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc_p1_c1",
+          "text_snippet": "Provided proper attribution is provided, Google hereby grants permission to reproduce the tables and figures in this paper solely for use in journalistic or scholarly works. Attention Is All You Need Ashish Vaswani∗ Google Brain avaswani@google.com Noam Shazeer∗ Google Brain noam@google.com Niki Parmar∗ Google Research nikip@google.com Jakob Uszkoreit∗ Google Research usz@google.com Llion Jones∗ Google Research llion@google.com Aidan N. Gomez∗† University of Toronto aidan@cs.toronto.edu Łukasz Kaiser∗ Google Brain lukaszkaiser@google.com Illia Polosukhin∗‡ illia.polosukhin@gmail.com",
+          "score": 0.2474
+        }
+      ],
+      "document_id": "7b667107-9c51-4b96-83ce-b51f5eb484bc",
+      "document_title": "Attention is all you need.pdf"
+    }
+  ]
+}
