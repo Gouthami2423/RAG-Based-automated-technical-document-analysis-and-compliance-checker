@@ -142,11 +142,17 @@ function renderLibraryRows() {
       else if (ext === 'txt') { fmtBadgeClass = 'fmt-badge-txt'; fmtLabel = 'TXT'; }
       else if (ext === 'html' || ext === 'htm') { fmtBadgeClass = 'fmt-badge-html'; fmtLabel = 'HTML'; }
 
-      const isCompleted = d.status === 'Completed' || d.status === 'processed';
+      const isCompleted = d.status === 'Completed' || d.status === 'Indexed' || d.status === 'processed';
+      const isFailed = (d.status || '').includes('Failed');
       const statusBadge = isCompleted ? `
         <span class="badge-status badge-status-completed" style="font-size:0.7rem; padding:2px 7px;">
           <i data-lucide="check" style="width:11px;height:11px;"></i>
           Indexed
+        </span>
+      ` : isFailed ? `
+        <span class="badge-status" style="font-size:0.7rem; padding:2px 7px; background:rgba(239,68,68,0.15); color:#F87171; border:1px solid rgba(239,68,68,0.35);">
+          <i data-lucide="alert-triangle" style="width:11px;height:11px;"></i>
+          Failed
         </span>
       ` : `
         <span class="badge-status badge-status-pending" style="font-size:0.7rem; padding:2px 7px;">
@@ -279,19 +285,32 @@ function startNewChat(docId) {
 }
 
 let pendingDeleteDocId = null;
+let isDeletingDocument = false;
 
-function promptDeleteDocument(docId) {
+function promptDeleteDocument(docId, docName = null) {
+  if (isDeletingDocument) return;
+  if (!docId) {
+    console.error('[Delete] Missing document ID in promptDeleteDocument');
+    showToast('Cannot delete document: missing document ID.', 'error');
+    return;
+  }
   pendingDeleteDocId = docId;
-  const doc = libDocs.find(d => d.id === docId) || (window.allDocsList && window.allDocsList.find(d => d.id === docId));
-  const filename = doc ? doc.original_filename : docId;
+  const doc =
+    libDocs.find(d => d.id === docId) ||
+    (window.currentWorkspaceDocs && window.currentWorkspaceDocs.find(d => d.id === docId)) ||
+    (window.allDocsList && window.allDocsList.find(d => d.id === docId));
+  const filename = doc ? doc.original_filename : (docName || docId);
+  console.info(`[Delete] Prompted delete for docId=${docId}, filename="${filename}"`);
 
   const modal = document.getElementById('delete-doc-modal');
   const filenameEl = document.getElementById('delete-doc-filename');
   const confirmBtn = document.getElementById('btn-confirm-delete');
   const confirmText = document.getElementById('btn-confirm-delete-text');
+  const cancelBtn = document.getElementById('btn-cancel-delete');
 
   if (filenameEl) filenameEl.textContent = `"${filename}"`;
   if (confirmBtn) confirmBtn.disabled = false;
+  if (cancelBtn) cancelBtn.disabled = false;
   if (confirmText) confirmText.textContent = 'Delete Document';
 
   if (modal) {
@@ -306,21 +325,26 @@ function promptDeleteDocument(docId) {
 }
 
 function closeDeleteDocModal() {
+  if (isDeletingDocument) return;
   const modal = document.getElementById('delete-doc-modal');
   if (modal) modal.style.display = 'none';
   pendingDeleteDocId = null;
 }
 
 function handleDeleteModalBgClick(e) {
-  if (e.target.id === 'delete-doc-modal') {
+  if (e.target.id === 'delete-doc-modal' && !isDeletingDocument) {
     closeDeleteDocModal();
   }
 }
 
 async function confirmExecuteDelete() {
-  if (!pendingDeleteDocId) return;
+  if (isDeletingDocument || !pendingDeleteDocId) return;
+  isDeletingDocument = true;
   const docId = pendingDeleteDocId;
-  const doc = libDocs.find(d => d.id === docId) || (window.allDocsList && window.allDocsList.find(d => d.id === docId));
+  const doc =
+    libDocs.find(d => d.id === docId) ||
+    (window.currentWorkspaceDocs && window.currentWorkspaceDocs.find(d => d.id === docId)) ||
+    (window.allDocsList && window.allDocsList.find(d => d.id === docId));
   const filename = doc ? doc.original_filename : docId;
 
   const confirmBtn = document.getElementById('btn-confirm-delete');
@@ -332,12 +356,27 @@ async function confirmExecuteDelete() {
   if (confirmText) confirmText.textContent = 'Deleting...';
 
   try {
+    console.info(`[Delete] Sending DELETE ${API_BASE}/documents/${docId}`);
     const res = await api.deleteDocument(docId);
+    console.info('[Delete] Backend response:', res);
+    if (!res || !res.success) {
+      throw new Error((res && res.message) || 'Backend failed to confirm document deletion.');
+    }
+    isDeletingDocument = false;
     closeDeleteDocModal();
     showToast(res.message || `Document "${filename}" deleted successfully.`, 'success');
 
-    // Refresh library catalog
-    await loadLibraryCatalog();
+    // Refresh library catalog if rendered
+    if (document.getElementById('lib-content-area')) {
+      await loadLibraryCatalog();
+    }
+
+    // Refresh Dashboard workspace list, count, and chatbot doc selector
+    if (window.onDashboardDocumentDeleted) {
+      await window.onDashboardDocumentDeleted(docId);
+    } else if (window.loadWorkspaceDocuments) {
+      await window.loadWorkspaceDocuments();
+    }
 
     // Refresh Dashboard statistics & recent lists if loaded
     if (window.fetchDashboardStats) {
@@ -354,6 +393,7 @@ async function confirmExecuteDelete() {
   } catch (err) {
     showToast(err.message || 'Failed to delete document', 'error');
   } finally {
+    isDeletingDocument = false;
     if (confirmBtn) confirmBtn.disabled = false;
     if (cancelBtn) cancelBtn.disabled = false;
     if (confirmText) confirmText.textContent = 'Delete Document';

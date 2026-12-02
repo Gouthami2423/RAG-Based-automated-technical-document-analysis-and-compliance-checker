@@ -4,7 +4,7 @@
  * Dual-Pane Architecture:
  *   - LEFT PANE: Multi-format document upload (PDF, DOCX, TXT, HTML),
  *     staged files table with 'Uploaded - Pending Analysis' / 'Completed',
- *     prominent 'Start Analysis' pipeline trigger (chunking, 64-dim embeddings,
+ *     prominent 'Start Analysis' pipeline trigger (chunking, 384-dim embeddings,
  *     ChromaDB indexing), and deep technical inspection & compliance results.
  *   - RIGHT PANE: Dedicated, persistent RAG Chatbot with exact page
  *     citations [Doc: ..., Page X], grounded answers, and strict fallback.
@@ -268,6 +268,7 @@ async function loadWorkspaceDocuments() {
 
   try {
     currentWorkspaceDocs = await api.getDocuments();
+    window.currentWorkspaceDocs = currentWorkspaceDocs;
 
     if (countPill) {
       countPill.textContent = currentWorkspaceDocs.length;
@@ -312,14 +313,21 @@ async function loadWorkspaceDocuments() {
 
       const docStatus = doc.status || 'Uploaded';
       let statusBadge = '';
-      if (docStatus === 'Indexed' || docStatus === 'Completed') {
+      if (docStatus === 'Indexed' || docStatus === 'Completed' || docStatus === 'processed') {
         statusBadge = `
           <span class="badge-status badge-status-completed" style="background:rgba(16, 185, 129, 0.15); color:#10B981; border:1px solid rgba(16, 185, 129, 0.35);">
             <i data-lucide="database" style="width:12px;height:12px;"></i>
             Indexed
           </span>
         `;
-      } else if (docStatus === 'Extracted' || docStatus === 'processed') {
+      } else if (docStatus.includes('Failed')) {
+        statusBadge = `
+          <span class="badge-status" style="background:rgba(239, 68, 68, 0.15); color:#F87171; border:1px solid rgba(239, 68, 68, 0.35);">
+            <i data-lucide="alert-triangle" style="width:12px;height:12px;"></i>
+            Indexing Failed
+          </span>
+        `;
+      } else if (docStatus === 'Extracted') {
         statusBadge = `
           <span class="badge-status" style="background:rgba(56, 189, 248, 0.15); color:var(--color-electric); border:1px solid rgba(56, 189, 248, 0.35);">
             <i data-lucide="file-text" style="width:12px;height:12px;"></i>
@@ -359,7 +367,7 @@ async function loadWorkspaceDocuments() {
           <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
             ${statusBadge}
 
-            <!-- Actions: Report, View, Delete -->
+            <!-- Actions: Report, View -->
             <div style="display:flex; align-items:center; gap:6px;">
               <button class="btn btn-secondary btn-sm" onclick="selectDocumentForAnalysis('${doc.id}')" title="Inspect Analysis & Compliance Report" style="padding:4px 9px; font-size:0.75rem; display:inline-flex; align-items:center; gap:5px;">
                 <i data-lucide="file-text" style="width:13px;height:13px;"></i>
@@ -369,11 +377,6 @@ async function loadWorkspaceDocuments() {
               <button class="btn btn-secondary btn-sm" onclick="navigateTo('viewer', '${doc.id}')" title="Open Document in Reader" style="padding:4px 9px; font-size:0.75rem; display:inline-flex; align-items:center; gap:5px;">
                 <i data-lucide="eye" style="width:13px;height:13px;"></i>
                 <span>View</span>
-              </button>
-
-              <button class="btn btn-danger-action btn-sm" onclick="openDeleteDialog('${doc.id}', '${escapeHtml(doc.original_filename).replace(/'/g, "\\'")}')" title="Delete Document" style="padding:4px 9px; font-size:0.75rem; display:inline-flex; align-items:center; gap:5px;">
-                <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
-                <span>Delete</span>
               </button>
             </div>
           </div>
@@ -388,7 +391,7 @@ async function loadWorkspaceDocuments() {
     // If an active doc is already completed, display its analysis report
     if (activeAnalysisDocId) {
       const activeDoc = currentWorkspaceDocs.find(d => d.id === activeAnalysisDocId);
-      if (activeDoc && (activeDoc.status === 'Completed' || activeDoc.status === 'processed')) {
+      if (activeDoc && (activeDoc.status === 'Completed' || activeDoc.status === 'Indexed' || activeDoc.status === 'processed')) {
         await loadAndRenderDocumentAnalysis(activeAnalysisDocId);
       }
     }
@@ -444,7 +447,7 @@ async function triggerStartAnalysis() {
     await new Promise(r => setTimeout(r, 450));
 
     // Stage 3: ChromaDB Vector Storage
-    if (stageText) stageText.textContent = '3/4 Generating 64-dim embeddings & storing in ChromaDB...';
+    if (stageText) stageText.textContent = '3/4 Generating 384-dim embeddings & storing in ChromaDB...';
     if (percentText) percentText.textContent = '75%';
     if (barInner) barInner.style.width = '75%';
 
@@ -936,7 +939,7 @@ async function submitRightChatMessage() {
         <details class="retrieved-passages-panel" style="margin-top:12px; background:rgba(11, 22, 48, 0.7); border:1px solid rgba(56, 189, 248, 0.25); border-radius:var(--radius-md); padding:8px 12px; font-size:0.78rem;">
           <summary style="cursor:pointer; font-weight:700; color:var(--color-electric); display:flex; align-items:center; gap:6px; user-select:none;">
             <i data-lucide="layers" style="width:14px;height:14px;"></i>
-            <span>Retrieved Passages Inspection Panel (${evidenceList.length} verified chunks)</span>
+            <span>Retrieved Passages Inspection Panel (${evidenceList.length} retrieved passage${evidenceList.length === 1 ? '' : 's'})</span>
           </summary>
           <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
             ${evidenceList.map((ev, i) => `
@@ -1022,43 +1025,33 @@ function initDedicatedChat(docId = null) {
 }
 
 /**
- * Delete confirmation dialog handler
+ * Delete confirmation dialog handler (delegates to shared modal controller in library.js)
  */
-let docToDeleteId = null;
 function openDeleteDialog(id, name) {
-  docToDeleteId = id;
-  const modal = document.getElementById('delete-doc-modal');
-  const filenameEl = document.getElementById('delete-doc-filename');
-  if (filenameEl) filenameEl.textContent = name;
-  if (modal) modal.style.display = 'flex';
-}
-
-function closeDeleteDocModal() {
-  docToDeleteId = null;
-  const modal = document.getElementById('delete-doc-modal');
-  if (modal) modal.style.display = 'none';
-}
-
-async function confirmExecuteDelete() {
-  if (!docToDeleteId) return;
-  const confirmBtn = document.getElementById('btn-confirm-delete');
-  if (confirmBtn) confirmBtn.disabled = true;
-
-  try {
-    await api.deleteDocument(docToDeleteId);
-    showToast('Document and its ChromaDB embeddings deleted successfully.', 'success');
-    closeDeleteDocModal();
-    if (activeAnalysisDocId === docToDeleteId) {
-      activeAnalysisDocId = null;
-      const resArea = document.getElementById('deep-analysis-results-area');
-      if (resArea) resArea.style.display = 'none';
-    }
-    await loadWorkspaceDocuments();
-  } catch (err) {
-    showToast(`Failed to delete document: ${err.message}`, 'error');
-  } finally {
-    if (confirmBtn) confirmBtn.disabled = false;
+  console.info(`[Delete] Workspace Delete button clicked for docId=${id}, name="${name}"`);
+  if (window.promptDeleteDocument) {
+    window.promptDeleteDocument(id, name);
+  } else {
+    console.error('[Delete] window.promptDeleteDocument is not loaded!');
   }
+}
+
+async function onDashboardDocumentDeleted(deletedId) {
+  if (cachedAnalysisReports[deletedId]) {
+    delete cachedAnalysisReports[deletedId];
+  }
+  if (activeAnalysisDocId === deletedId) {
+    activeAnalysisDocId = null;
+    const resArea = document.getElementById('deep-analysis-results-area');
+    if (resArea) resArea.style.display = 'none';
+  }
+  if (activeRightChatDocId === deletedId) {
+    activeRightChatDocId = '';
+    activeChatConversationId = null;
+    const sel = document.getElementById('right-chat-doc-selector');
+    if (sel) sel.value = '';
+  }
+  await loadWorkspaceDocuments();
 }
 
 // Global exports
@@ -1075,5 +1068,4 @@ window.handleRightChatKeydown = handleRightChatKeydown;
 window.submitRightChatMessage = submitRightChatMessage;
 window.initDedicatedChat = initDedicatedChat;
 window.openDeleteDialog = openDeleteDialog;
-window.closeDeleteDocModal = closeDeleteDocModal;
-window.confirmExecuteDelete = confirmExecuteDelete;
+window.onDashboardDocumentDeleted = onDashboardDocumentDeleted;

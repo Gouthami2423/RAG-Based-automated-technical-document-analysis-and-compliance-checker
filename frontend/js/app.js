@@ -92,7 +92,7 @@ function renderSettingsPage() {
         <div class="activity-card" style="padding:18px;">
           <h4 style="color:#FFFFFF; font-size:0.9rem; margin-bottom:12px;">Information Retrieval</h4>
           <div style="font-size:0.8rem; color:var(--color-text-muted); display:flex; flex-direction:column; gap:8px;">
-            <div><strong>Algorithm:</strong> BM25 / TF-IDF Ranking</div>
+            <div><strong>Algorithm:</strong> ChromaDB Semantic Vectors (all-MiniLM-L6-v2, 384-dim) + BM25 Fallback</div>
             <div><strong>Citation Mechanism:</strong> Page-accurate passage referencing</div>
             <div><strong>OCR Mode:</strong> Image-layer detection enabled</div>
           </div>

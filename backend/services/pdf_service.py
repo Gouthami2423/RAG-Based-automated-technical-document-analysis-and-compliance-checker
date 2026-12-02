@@ -425,7 +425,7 @@ def compute_stats() -> dict:
 
     research    = [d for d in all_docs if d.document_type == "research_paper"]
     technical   = [d for d in all_docs if d.document_type == "technical_document"]
-    processed   = [d for d in all_docs if d.status == "processed"]
+    processed   = [d for d in all_docs if d.status in {"Completed", "Indexed", "processed"}]
 
     return {
         "total_documents":       len(all_docs),
@@ -506,8 +506,9 @@ def delete_document(doc_id: str) -> bool:
         logger.warning(f"No document assets found to delete for ID '{clean_id}'")
         return False
 
-    # Delete all identified files
+    # Delete all identified files and track any OS errors
     deleted_count = 0
+    failed_deletes: list[str] = []
     for file_path in set(files_to_delete):
         try:
             if file_path.exists() and file_path.is_file():
@@ -516,8 +517,14 @@ def delete_document(doc_id: str) -> bool:
                 logger.info(f"Deleted document asset: {file_path.name}")
         except Exception as exc:
             logger.error(f"Error deleting file '{file_path}': {exc}")
+            failed_deletes.append(f"{file_path.name}: {exc}")
 
-    # 5. ChromaDB vector embeddings cleanup (if ChromaDB exists/is active)
+    # 5. ChromaDB vector embeddings cleanup (via active singleton + persistent scan)
+    try:
+        delete_from_chroma(clean_id)
+    except Exception as chroma_exc:
+        logger.debug(f"Singleton ChromaDB cleanup notice: {chroma_exc}")
+
     try:
         import chromadb
         for chroma_dir in [BASE_DIR / "chroma_db", BASE_DIR / "vector_db", BASE_DIR / "data" / "chroma"]:
@@ -534,7 +541,10 @@ def delete_document(doc_id: str) -> bool:
                         pass
         logger.info(f"ChromaDB cleanup executed for doc_id='{clean_id}'")
     except Exception as chroma_exc:
-        logger.debug(f"ChromaDB cleanup skipped or not active: {chroma_exc}")
+        logger.warning(f"ChromaDB cleanup error for '{clean_id}': {chroma_exc}")
+
+    if failed_deletes or primary_json.exists():
+        raise RuntimeError(f"Failed to delete all assets for '{clean_id}': {'; '.join(failed_deletes) or 'primary metadata remains'}")
 
     logger.info(f"Document '{clean_id}' successfully deleted ({deleted_count} files removed).")
     return True
