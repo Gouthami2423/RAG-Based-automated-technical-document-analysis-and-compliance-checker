@@ -63,24 +63,159 @@ function navigateTo(page, data = null) {
   if (window.lucide) lucide.createIcons();
 }
 
+const DOCUMIND_THEMES = [
+  {
+    id: 'warm-ivory',
+    name: 'Warm Ivory',
+    description: 'Warm paper & toasted sand (Default)',
+    bg: '#F7F3EE',
+    card: '#FFFFFF',
+    accent: '#9C7E63',
+    button: '#8C6D53',
+  },
+  {
+    id: 'sage-garden',
+    name: 'Sage Garden',
+    description: 'Calm botanical & muted olive',
+    bg: '#EFF2EB',
+    card: '#FAFCF8',
+    accent: '#6B846B',
+    button: '#5E775E',
+  },
+  {
+    id: 'dusty-rose',
+    name: 'Dusty Rose',
+    description: 'Soft blush & muted mauve',
+    bg: '#F5ECEB',
+    card: '#FDF9F8',
+    accent: '#B4787D',
+    button: '#A2676C',
+  },
+  {
+    id: 'lavender-mist',
+    name: 'Lavender Mist',
+    description: 'Gentle lilac & quiet editorial neutral',
+    bg: '#F1EDF6',
+    card: '#FAF9FC',
+    accent: '#8473A3',
+    button: '#726191',
+  },
+  {
+    id: 'classic-light',
+    name: 'Classic Light',
+    description: 'Minimalist linen & slate charcoal',
+    bg: '#F5F5F3',
+    card: '#FFFFFF',
+    accent: '#6B746E',
+    button: '#555E58',
+  },
+];
+
+const THEME_STORAGE_KEY = 'documind_theme';
+
+function getSavedTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved && DOCUMIND_THEMES.some((t) => t.id === saved)) {
+      return saved;
+    }
+  } catch (e) {
+    // Fallback safely if storage is unavailable
+  }
+  return 'warm-ivory';
+}
+
+function applyTheme(themeId) {
+  const valid = DOCUMIND_THEMES.some((t) => t.id === themeId) ? themeId : 'warm-ivory';
+  document.documentElement.setAttribute('data-theme', valid);
+
+  document.querySelectorAll('.theme-option-card').forEach((card) => {
+    const isActive = card.getAttribute('data-theme-option') === valid;
+    card.classList.toggle('active', isActive);
+    const pill = card.querySelector('.theme-active-badge');
+    if (pill) {
+      pill.textContent = isActive ? 'Active' : 'Select';
+    }
+  });
+  return valid;
+}
+
+function setTheme(themeId) {
+  const applied = applyTheme(themeId);
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, applied);
+  } catch (e) {
+    // Ignore storage write errors
+  }
+  const meta = DOCUMIND_THEMES.find((t) => t.id === applied);
+  if (meta) {
+    showToast(`Theme updated to ${meta.name}`, 'success');
+  }
+}
+
 function renderSettingsPage() {
   const container = document.getElementById('page-settings');
   if (!container) return;
+
+  const activeTheme = getSavedTheme();
+
+  const themeCardsHtml = DOCUMIND_THEMES.map((theme) => {
+    const isActive = theme.id === activeTheme;
+    return `
+      <button
+        type="button"
+        class="theme-option-card ${isActive ? 'active' : ''}"
+        data-theme-option="${theme.id}"
+        onclick="setTheme('${theme.id}')"
+        aria-pressed="${isActive}"
+      >
+        <div class="theme-preview-swatch" style="background:${theme.bg};">
+          <div class="theme-preview-card" style="background:${theme.card};">
+            <span class="theme-preview-dot" style="background:${theme.accent};"></span>
+            <span class="theme-preview-dot" style="background:${theme.button};"></span>
+            <span style="height:6px; flex:1; border-radius:4px; background:${theme.bg};"></span>
+          </div>
+          <span style="width:20px; height:100%; border-radius:5px; background:${theme.button}; opacity:0.9;"></span>
+        </div>
+        <div class="theme-option-name">
+          <span>${escapeHtml(theme.name)}</span>
+          <span class="theme-active-badge" style="font-size:0.68rem; font-weight:600; color:var(--accent-color); background:var(--accent-soft); padding:2px 7px; border-radius:999px;">
+            ${isActive ? 'Active' : 'Select'}
+          </span>
+        </div>
+        <div class="theme-option-meta">${escapeHtml(theme.description)}</div>
+      </button>
+    `;
+  }).join('');
 
   container.innerHTML = `
     <div class="workspace-page">
       <div class="workspace-header">
         <div>
-          <h2 style="font-size:1.15rem; font-weight:700; color:#FFFFFF;">Workspace Settings</h2>
+          <h2 style="font-size:1.15rem; font-weight:700; color:var(--text-primary);">Workspace Settings</h2>
           <p style="font-size:0.82rem; color:var(--color-text-muted); margin-top:2px;">
-            Configure technical document extraction pipelines, storage directories, and retrieval parameters.
+            Customize workspace appearance, technical document extraction pipelines, storage directories, and retrieval parameters.
           </p>
+        </div>
+      </div>
+
+      <div class="activity-card" style="padding:18px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+          <div>
+            <h4 style="color:var(--text-primary); font-size:0.92rem; font-weight:700;">Appearance</h4>
+            <p style="font-size:0.8rem; color:var(--color-text-muted); margin-top:2px;">
+              Choose a soft colour palette for your workspace. Changes apply immediately and are saved automatically.
+            </p>
+          </div>
+        </div>
+        <div class="theme-cards-grid" id="settings-theme-grid">
+          ${themeCardsHtml}
         </div>
       </div>
 
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:16px;">
         <div class="activity-card" style="padding:18px;">
-          <h4 style="color:#FFFFFF; font-size:0.9rem; margin-bottom:12px;">Storage Configuration</h4>
+          <h4 style="color:var(--text-primary); font-size:0.9rem; margin-bottom:12px;">Storage Configuration</h4>
           <div style="font-size:0.8rem; color:var(--color-text-muted); display:flex; flex-direction:column; gap:8px;">
             <div><strong>Upload Directory:</strong> uploads/</div>
             <div><strong>Extraction JSON:</strong> extracted_data/</div>
@@ -90,7 +225,7 @@ function renderSettingsPage() {
         </div>
 
         <div class="activity-card" style="padding:18px;">
-          <h4 style="color:#FFFFFF; font-size:0.9rem; margin-bottom:12px;">Information Retrieval</h4>
+          <h4 style="color:var(--text-primary); font-size:0.9rem; margin-bottom:12px;">Information Retrieval</h4>
           <div style="font-size:0.8rem; color:var(--color-text-muted); display:flex; flex-direction:column; gap:8px;">
             <div><strong>Algorithm:</strong> ChromaDB Semantic Vectors (all-MiniLM-L6-v2, 384-dim) + BM25 Fallback</div>
             <div><strong>Citation Mechanism:</strong> Page-accurate passage referencing</div>
@@ -201,6 +336,7 @@ function startNewChat(docId = null) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  applyTheme(getSavedTheme());
   if (window.lucide) lucide.createIcons();
 
   // Load chat history in sidebar
@@ -229,3 +365,5 @@ window.formatNumber = formatNumber;
 window.escapeHtml = escapeHtml;
 window.openUploadModal = openUploadModal;
 window.startNewChat = startNewChat;
+window.setTheme = setTheme;
+window.applyTheme = applyTheme;

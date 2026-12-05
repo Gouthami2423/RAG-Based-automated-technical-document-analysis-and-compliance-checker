@@ -107,20 +107,27 @@ def _extract_pdf_pages(file_path: Path, original_filename: str) -> list[PageCont
         logger.info(f"PyMuPDF found {total_pages} page(s) in '{original_filename}'")
         for idx in range(total_pages):
             page_number = idx + 1
-            page = doc[idx]
-            raw_text = page.get_text("text")
-            text = raw_text.strip()
-            char_count = len(text)
-            word_count = len(text.split()) if text else 0
-            has_text = char_count >= 20
+            try:
+                page = doc[idx]
+                raw_text = page.get_text("text") or ""
+                text = raw_text.strip()
+                char_count = len(text)
+                word_count = len(text.split()) if text else 0
+                has_text = char_count >= 20 or word_count >= 4
 
-            if not has_text:
-                display_text = (
-                    f"[Page {page_number} — This page appears to be image-only "
-                    f"or contains no extractable text.]"
-                )
-            else:
-                display_text = text
+                if not has_text:
+                    display_text = (
+                        f"[Page {page_number} — This page appears to be image-only "
+                        f"or contains no extractable text.]"
+                    )
+                else:
+                    display_text = text
+            except Exception as page_exc:
+                logger.warning(f"Page {page_number} extraction failed in '{original_filename}': {page_exc}")
+                char_count = 0
+                word_count = 0
+                has_text = False
+                display_text = f"[Page {page_number} — Page text extraction failed: {page_exc}]"
 
             pages_data.append(PageContent(
                 page_number=page_number,
@@ -296,6 +303,8 @@ def extract_document_text(
 
     total_chars = sum(p.char_count for p in pages_data)
     total_words = sum(p.word_count for p in pages_data)
+    extracted_pages = sum(1 for p in pages_data if p.has_text)
+    failed_pages = len(pages_data) - extracted_pages
     upload_time = datetime.now(timezone.utc).isoformat()
 
     document = DocumentDetail(
@@ -309,6 +318,11 @@ def extract_document_text(
         document_type=document_type,
         status=status,
         pages=pages_data,
+        extracted_pages=extracted_pages,
+        failed_pages=failed_pages,
+        chunks_created=0,
+        embeddings_generated=0,
+        vectors_stored=0,
     )
 
     # Persist JSON
@@ -330,18 +344,38 @@ def extract_document_text(
 
 def update_document_status(doc_id: str, new_status: str) -> bool:
     """Update status field of a document JSON."""
+    return update_document_indexing_metrics(doc_id, new_status=new_status)
+
+
+def update_document_indexing_metrics(
+    doc_id: str,
+    new_status: str | None = None,
+    metrics: dict | None = None,
+) -> bool:
+    """Update status and extraction/indexing telemetry fields in document JSON."""
     json_path = EXTRACTED_DATA_DIR / f"{doc_id}.json"
     if not json_path.exists():
         return False
     try:
         with open(json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        data["status"] = new_status
+        if new_status is not None:
+            data["status"] = new_status
+        if metrics:
+            for key in (
+                "extracted_pages",
+                "failed_pages",
+                "chunks_created",
+                "embeddings_generated",
+                "vectors_stored",
+            ):
+                if key in metrics and metrics[key] is not None:
+                    data[key] = int(metrics[key])
         with open(json_path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         return True
     except Exception as exc:
-        logger.error(f"Failed to update document {doc_id} status: {exc}")
+        logger.error(f"Failed to update document {doc_id} metrics/status: {exc}")
         return False
 
 
@@ -403,6 +437,11 @@ def load_all_documents() -> list[DocumentSummary]:
                 upload_time=data["upload_time"],
                 document_type=data["document_type"],
                 status=data["status"],
+                extracted_pages=data.get("extracted_pages"),
+                failed_pages=data.get("failed_pages"),
+                chunks_created=data.get("chunks_created"),
+                embeddings_generated=data.get("embeddings_generated"),
+                vectors_stored=data.get("vectors_stored"),
             ))
         except Exception as exc:
             logger.error(f"Could not load {json_file.name}: {exc}")

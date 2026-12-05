@@ -97,10 +97,14 @@ async def send_message_endpoint(chat_id: str, req: SendMessageRequest):
             detail="Message content cannot be empty.",
         )
 
+    doc_arg = req.document_id
+    if doc_arg is None and "document_id" in req.model_fields_set:
+        doc_arg = ""
+
     _, assistant_msg = add_message_to_conversation(
         conv_id=chat_id,
         user_query=req.content.strip(),
-        document_id=req.document_id
+        document_id=doc_arg
     )
     return assistant_msg
 
@@ -174,10 +178,14 @@ async def ask_endpoint(req: QuickAskRequest):
         conv = create_conversation(document_id=req.document_id)
         conv_id = conv.id
 
+    doc_arg = req.document_id
+    if doc_arg is None and "document_id" in req.model_fields_set:
+        doc_arg = ""
+
     user_msg, assistant_msg = add_message_to_conversation(
         conv_id=conv_id,
         user_query=req.query.strip(),
-        document_id=req.document_id
+        document_id=doc_arg
     )
 
     return {

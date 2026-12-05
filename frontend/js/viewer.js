@@ -6,9 +6,12 @@
 let activeViewerDoc = null;
 let activeViewerPage = 1;
 
-async function renderViewer(documentId = null) {
+async function renderViewer(target = null) {
   const container = document.getElementById('page-viewer');
   if (!container) return;
+
+  const documentId = (target && typeof target === 'object') ? target.id : target;
+  const requestedPage = (target && typeof target === 'object' && target.page) ? Number(target.page) : 1;
 
   if (!documentId) {
     container.innerHTML = `
@@ -32,7 +35,7 @@ async function renderViewer(documentId = null) {
           <button class="btn btn-secondary btn-sm" onclick="navigateTo('document-library')" style="padding:3px 8px;">
             <i data-lucide="arrow-left" style="width:13px;height:13px;"></i>
           </button>
-          <span style="font-weight:600; color:#FFFFFF; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="viewer-header-filename">
+          <span style="font-weight:600; color:var(--text-primary); font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="viewer-header-filename">
             Loading document...
           </span>
         </div>
@@ -55,16 +58,17 @@ async function renderViewer(documentId = null) {
   `;
 
   if (window.lucide) lucide.createIcons();
-  await loadViewerContent(documentId);
+  await loadViewerContent(documentId, requestedPage);
 }
 
-async function loadViewerContent(docId) {
+async function loadViewerContent(docId, initialPage = 1) {
   const grid = document.getElementById('viewer-3panel-grid');
   const titleEl = document.getElementById('viewer-header-filename');
 
   try {
     activeViewerDoc = await api.getDocument(docId);
-    activeViewerPage = 1;
+    const maxP = activeViewerDoc.total_pages || 1;
+    activeViewerPage = (initialPage >= 1 && initialPage <= maxP) ? initialPage : 1;
 
     if (titleEl) titleEl.textContent = activeViewerDoc.original_filename;
     renderViewerWorkspaceLayout();
@@ -92,7 +96,7 @@ function renderViewerWorkspaceLayout() {
         style="display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:var(--radius-sm); cursor:pointer; font-size:0.8rem; margin-bottom:2px; ${isAct ? 'background:var(--color-primary-light); color:var(--color-highlight); font-weight:600;' : 'color:var(--color-text-muted);'}" 
         onclick="selectViewerPageNumber(${i})"
       >
-        <span style="width:20px; height:20px; border-radius:4px; background:${isAct ? 'var(--color-primary)' : 'rgba(255,255,255,0.06)'}; color:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:0.7rem;">${i}</span>
+        <span style="width:20px; height:20px; border-radius:4px; background:${isAct ? 'var(--color-primary)' : 'var(--bg-secondary)'}; color:${isAct ? 'var(--button-text)' : 'var(--text-primary)'}; display:flex; align-items:center; justify-content:center; font-size:0.7rem;">${i}</span>
         <span>Page ${i}</span>
       </div>
     `;
@@ -128,7 +132,7 @@ function renderViewerWorkspaceLayout() {
 
       <div class="viewer-center-viewport">
         ${page && !page.has_text ? `
-          <div style="padding:10px 14px; background:rgba(245, 158, 11, 0.12); border:1px solid rgba(245, 158, 11, 0.25); border-radius:var(--radius-md); margin-bottom:14px; font-size:0.78rem; color:#FBBF24; display:flex; align-items:center; gap:8px;">
+          <div style="padding:10px 14px; background:var(--color-warning-light); border:1px solid rgba(176, 111, 27, 0.25); border-radius:var(--radius-md); margin-bottom:14px; font-size:0.78rem; color:var(--color-warning); display:flex; align-items:center; gap:8px;">
             <i data-lucide="alert-triangle" style="width:16px;height:16px; flex-shrink:0;"></i>
             <span>This page contains little or no extractable text layer (possible scanned image). OCR pipeline required.</span>
           </div>
@@ -156,17 +160,17 @@ ${escapeHtml(page ? page.text : 'No text content available.')}
 
         <div>
           <div style="font-size:0.72rem; color:var(--color-text-dim);">TOTAL EXTRACTED WORDS</div>
-          <div style="font-weight:600; color:#FFFFFF; margin-top:1px;">${formatNumber(doc.total_words)}</div>
+          <div style="font-weight:600; color:var(--text-primary); margin-top:1px;">${formatNumber(doc.total_words)}</div>
         </div>
 
         <div>
           <div style="font-size:0.72rem; color:var(--color-text-dim);">TOTAL CHARACTERS</div>
-          <div style="font-weight:600; color:#FFFFFF; margin-top:1px;">${formatNumber(doc.total_chars)}</div>
+          <div style="font-weight:600; color:var(--text-primary); margin-top:1px;">${formatNumber(doc.total_chars)}</div>
         </div>
 
         <div>
           <div style="font-size:0.72rem; color:var(--color-text-dim);">FILE SIZE</div>
-          <div style="font-weight:600; color:#FFFFFF; margin-top:1px;">${formatFileSize(doc.file_size_bytes)}</div>
+          <div style="font-weight:600; color:var(--text-primary); margin-top:1px;">${formatFileSize(doc.file_size_bytes)}</div>
         </div>
 
         <div style="padding-top:10px; border-top:1px solid var(--color-border-subtle);">

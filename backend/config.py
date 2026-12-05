@@ -44,6 +44,7 @@ MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024   # convert MB → bytes
 ALLOWED_EXTENSIONS  = {".pdf", ".docx", ".txt", ".html", ".htm"}
 ALLOWED_DOC_TYPES   = {"research_paper", "technical_document"}
 
-# LLM / Gemini API Configuration
-GEMINI_API_KEY      = os.getenv("GEMINI_API_KEY", "")
-DEFAULT_LLM_MODEL   = os.getenv("DEFAULT_LLM_MODEL", "gemini-1.5-flash")
+# Future Local / Offline LLM Configuration (inactive in retrieval-only phase)
+LOCAL_LLM_ENABLED   = False
+LOCAL_LLM_PROVIDER  = os.getenv("LOCAL_LLM_PROVIDER", "none")
+LOCAL_LLM_MODEL     = os.getenv("LOCAL_LLM_MODEL", "")

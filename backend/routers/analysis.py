@@ -21,12 +21,17 @@ from backend.models.schemas import (
     ApplyRevisionsRequest,
     ComplianceReport,
     DocumentAnalysisReport,
+    ExtractRequirementsRequest,
+    ExtractRequirementsResponse,
+    OnDemandComplianceRequest,
     RevisionVersionInfo,
 )
 from backend.services.analysis_service import (
     analyze_technical_document,
     apply_revisions_and_generate_docx,
-    evaluate_compliance,
+    evaluate_on_demand_compliance,
+    extract_requirements_preview,
+    load_on_demand_compliance_report,
 )
 
 logger = logging.getLogger(__name__)
@@ -52,18 +57,53 @@ async def get_document_analysis(document_id: str):
 
 @router.get(
     "/compliance/{document_id}",
-    response_model=ComplianceReport,
-    summary="Evaluate document compliance against technical standards",
+    response_model=ComplianceReport | None,
+    summary="Retrieve existing on-demand compliance report (returns null if never requested)",
 )
 async def get_document_compliance(document_id: str):
+    report = load_on_demand_compliance_report(document_id)
+    return report
+
+
+@router.post(
+    "/compliance/extract-requirements",
+    response_model=ExtractRequirementsResponse,
+    summary="Extract requirements from an uploaded standard/checklist or manual text for review before evaluation",
+)
+def extract_requirements_endpoint(req: ExtractRequirementsRequest):
     try:
-        report = evaluate_compliance(document_id)
+        return extract_requirements_preview(
+            standard_document_id=req.standard_document_id,
+            checklist_text=req.checklist_text,
+            max_requirements=req.max_requirements,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except Exception as e:
+        logger.error(f"Requirement extraction error: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to extract requirements.")
+
+
+@router.post(
+    "/compliance/assess",
+    response_model=ComplianceReport,
+    summary="Run an on-demand compliance assessment against a provided standard or checklist",
+)
+def run_on_demand_compliance(req: OnDemandComplianceRequest):
+    try:
+        report = evaluate_on_demand_compliance(
+            target_document_id=req.target_document_id,
+            standard_document_id=req.standard_document_id,
+            standard_name=req.standard_name,
+            checklist_text=req.checklist_text,
+            custom_requirements=req.custom_requirements,
+        )
         return report
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
-        logger.error(f"Compliance audit error on {document_id}: {e}")
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to run compliance evaluation.")
+        logger.error(f"On-demand compliance audit error on {req.target_document_id}: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to run on-demand compliance assessment.")
 
 
 @router.post(

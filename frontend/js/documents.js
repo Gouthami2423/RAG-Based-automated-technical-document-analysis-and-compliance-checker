@@ -65,7 +65,7 @@ async function renderResearchPapers() {
     <div class="modal-overlay" id="upload-modal" style="display:none;" onclick="handleModalBgClick(event)">
       <div class="modal-navy" onclick="event.stopPropagation()">
         <div style="padding:16px 20px; border-bottom:1px solid var(--color-border); display:flex; align-items:center; justify-content:space-between;">
-          <h3 style="font-size:0.95rem; font-weight:700; color:#FFFFFF; display:flex; align-items:center; gap:8px;">
+          <h3 style="font-size:0.95rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
             <i data-lucide="upload-cloud" style="width:16px;height:16px; color:var(--color-highlight);"></i>
             Upload Document
           </h3>

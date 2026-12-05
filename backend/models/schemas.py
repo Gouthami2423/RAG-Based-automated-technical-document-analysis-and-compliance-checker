@@ -66,6 +66,11 @@ class DocumentSummary(BaseModel):
     upload_time: str    = Field(..., description="ISO 8601 timestamp")
     document_type: str  = Field(..., description="'research_paper' or 'technical_document'")
     status: str         = Field("Uploaded - Pending Analysis", description="'Uploaded - Pending Analysis', 'Completed', or 'processed'")
+    extracted_pages: int | None = None
+    failed_pages: int | None = None
+    chunks_created: int | None = None
+    embeddings_generated: int | None = None
+    vectors_stored: int | None = None
 
 
 # ─────────────────────────────────────────────────────────────
@@ -84,6 +89,11 @@ class DocumentDetail(BaseModel):
     document_type: str
     status: str
     pages: list[PageContent]
+    extracted_pages: int | None = None
+    failed_pages: int | None = None
+    chunks_created: int | None = None
+    embeddings_generated: int | None = None
+    vectors_stored: int | None = None
 
 
 # ─────────────────────────────────────────────────────────────
@@ -190,7 +200,7 @@ class QueryEvidenceRequest(BaseModel):
 # ─────────────────────────────────────────────────────────────
 class AnalysisFinding(BaseModel):
     id: str
-    category: str = Field(..., description="'inconsistency' | 'unsupported_claim' | 'missing_info' | 'technical_highlight'")
+    category: str = Field(..., description="'verified_finding' | 'inconclusive' | 'inconsistency' | 'unsupported_claim' | 'missing_info' | 'technical_highlight'")
     title: str
     description: str
     page_number: int
@@ -201,28 +211,68 @@ class AnalysisFinding(BaseModel):
     accepted: bool = False
 
 
+class MissingInfoItem(BaseModel):
+    id: str
+    area: str
+    status: str = Field(..., description="'POTENTIALLY MISSING' | 'PRESENT' | 'INCONCLUSIVE' | 'NOT APPLICABLE'")
+    explanation: str
+    why_it_matters: str
+    supporting_evidence: str
+    page_number: int | None = None
+    confidence: str = Field("MEDIUM", description="'HIGH' | 'MEDIUM' | 'LOW'")
+    suggested_action: str
+
+
+class RecommendationItem(BaseModel):
+    id: str
+    title: str
+    category: str = Field(..., description="'Completeness' | 'Clarity' | 'Consistency' | 'Technical detail' | 'Traceability' | 'Security' | 'Documentation quality'")
+    explanation: str
+    reason: str
+    source_reference: str
+    page_number: int | None = None
+    section_heading: str | None = None
+    corrective_action: str
+    priority: str = Field("MEDIUM", description="'HIGH' | 'MEDIUM' | 'LOW'")
+    confidence: str = Field("MEDIUM", description="'HIGH' | 'MEDIUM' | 'LOW'")
+
+
 class DocumentAnalysisReport(BaseModel):
     document_id: str
     document_title: str
     total_pages: int
     analyzed_at: str
+    inferred_document_category: str = "Technical Document"
+    document_profile_key: str = "general_technical"
     findings: list[AnalysisFinding]
     executive_summary: str
     missing_sections: list[str]
     unsupported_claims: list[str]
     inconsistencies: list[str]
+    verified_findings: list[str] = []
+    inconclusive_findings: list[str] = []
+    detected_sections: list[dict] = []
+    detected_sections_total: int = 0
+    detected_sections_displayed: int = 0
+    missing_info_items: list[MissingInfoItem] = []
+    recommendation_items: list[RecommendationItem] = []
 
 
 class ComplianceItem(BaseModel):
     id: str
     requirement_name: str
     requirement_description: str
-    status: str = Field(..., description="'Compliant' | 'Potentially Non-Compliant' | 'Missing Information' | 'Needs Manual Review'")
+    status: str = Field(..., description="'COMPLIANT' | 'PARTIALLY COMPLIANT' | 'NON-COMPLIANT' | 'INCONCLUSIVE' | 'NOT APPLICABLE'")
+    required_information: str | None = None
+    missing_information: list[str] = []
     evidence_text: str | None = None
+    target_document_title: str | None = None
     page_number: int | None = None
+    source_standard_page: int | None = None
     explanation: str
     recommendation: str
     suggested_revision: str | None = None
+    confidence: str = Field("MEDIUM", description="'HIGH' | 'MEDIUM' | 'LOW'")
     accepted: bool = False
 
 
@@ -230,14 +280,59 @@ class ComplianceReport(BaseModel):
     document_id: str
     document_title: str
     standard_name: str
+    standard_document_id: str | None = None
+    standard_source: str = "on_demand"
+    mode: str = "on_demand"
     evaluated_at: str
-    compliance_score_percent: int
-    compliant_count: int
-    non_compliant_count: int
-    missing_count: int
-    manual_review_count: int
-    items: list[ComplianceItem]
+    compliant_count: int = 0
+    partially_compliant_count: int = 0
+    non_compliant_count: int = 0
+    inconclusive_count: int = 0
+    not_applicable_count: int = 0
+    missing_count: int = 0
+    manual_review_count: int = 0
+    compliance_rate_percent: float | None = None
+    compliance_rate_explanation: str | None = None
+    needs_standard_clarification: bool = False
+    clarification_message: str | None = None
+    requirements_extracted_total: int = 0
+    requirements_evaluated_count: int = 0
+    requirements_limit: int = 25
+    requirements_truncated: bool = False
+    items: list[ComplianceItem] = []
     summary: str
+
+
+class ComplianceRequirementInput(BaseModel):
+    id: str | None = None
+    name: str | None = None
+    description: str
+    source_page: int | None = None
+
+
+class ExtractRequirementsRequest(BaseModel):
+    standard_document_id: str | None = None
+    checklist_text: str | None = None
+    max_requirements: int = 60
+
+
+class ExtractRequirementsResponse(BaseModel):
+    standard_name: str
+    standard_document_id: str | None = None
+    total_extracted: int = 0
+    returned_count: int = 0
+    max_limit: int = 25
+    needs_manual_review: bool = False
+    clarity_message: str | None = None
+    requirements: list[ComplianceRequirementInput] = []
+
+
+class OnDemandComplianceRequest(BaseModel):
+    target_document_id: str
+    standard_document_id: str | None = None
+    standard_name: str | None = None
+    checklist_text: str | None = None
+    custom_requirements: list[ComplianceRequirementInput] | None = None
 
 
 # ─────────────────────────────────────────────────────────────

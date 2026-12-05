@@ -19,7 +19,7 @@ async function renderLibrary() {
       <!-- Header -->
       <div class="workspace-header">
         <div>
-          <h2 style="font-size:1.15rem; font-weight:700; color:#FFFFFF;">Document Library</h2>
+          <h2 style="font-size:1.15rem; font-weight:700; color:var(--text-primary);">Document Library</h2>
           <p style="font-size:0.82rem; color:var(--color-text-muted); margin-top:2px;">
             Central repository of all processed research papers and technical specifications.
           </p>
@@ -150,7 +150,7 @@ function renderLibraryRows() {
           Indexed
         </span>
       ` : isFailed ? `
-        <span class="badge-status" style="font-size:0.7rem; padding:2px 7px; background:rgba(239,68,68,0.15); color:#F87171; border:1px solid rgba(239,68,68,0.35);">
+        <span class="badge-status" style="font-size:0.7rem; padding:2px 7px; background:var(--color-danger-light); color:var(--color-danger); border:1px solid rgba(185, 74, 72, 0.3);">
           <i data-lucide="alert-triangle" style="width:11px;height:11px;"></i>
           Failed
         </span>

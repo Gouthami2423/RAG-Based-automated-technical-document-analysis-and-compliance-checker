@@ -30,9 +30,11 @@ ENV/
 .DS_Store
 Thumbs.db
 
-# ─── Uploaded Files (user data, not for Git) ──────────────────
+# ─── Uploaded Files & Local Runtime Data (not for Git) ────────
 uploads/
 extracted_data/
+chats_data/
+revisions/
 
 # ─── Reference Documents (private research papers) ────────────
 reference_documents/research_papers/

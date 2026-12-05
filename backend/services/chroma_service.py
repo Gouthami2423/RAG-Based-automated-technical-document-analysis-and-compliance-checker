@@ -15,6 +15,7 @@ Provides:
 =============================================================
 """
 
+import concurrent.futures
 import logging
 import os
 import re
@@ -43,21 +44,65 @@ _chroma_client: chromadb.PersistentClient | None = None
 _embedding_fn: Any = None
 _uploaded_collection = None
 _reference_collection = None
+_indexing_progress: dict[str, dict[str, Any]] = {}
+
+
+def get_indexing_progress(doc_id: str) -> dict[str, Any] | None:
+    """Return live or most recent indexing progress snapshot for a document."""
+    snap = _indexing_progress.get(doc_id)
+    return dict(snap) if snap else None
 
 
 def get_embedding_function():
     """
     Load the consistent ONNXMiniLM_L6_V2 embedding function (384-dim).
-    Runs offline locally using the cached all-MiniLM-L6-v2 model.
+    Reuses the local cache at ~/.cache/chroma/onnx_models/all-MiniLM-L6-v2
+    without silently substituting models, and enforces a startup timeout
+    so blocked cache/network access fails fast with a clear error.
     """
     global _embedding_fn
     if _embedding_fn is None:
+        cache_dir = Path(
+            getattr(
+                embedding_functions.ONNXMiniLM_L6_V2,
+                "DOWNLOAD_PATH",
+                Path.home() / ".cache" / "chroma" / "onnx_models" / EMBEDDING_MODEL_NAME,
+            )
+        )
+        onnx_file = cache_dir / "onnx" / "model.onnx"
+        cache_ready = onnx_file.is_file()
+        if cache_ready:
+            logger.info(f"Reusing local ONNX MiniLM cache at {cache_dir}")
+        else:
+            logger.warning(
+                f"Local ONNX MiniLM cache not found at {onnx_file}; initialization may require cache/network access."
+            )
+
+        timeout_sec = float(os.getenv("DOCUMIND_EMBED_INIT_TIMEOUT", "30"))
+
+        def _init_onnx():
+            return embedding_functions.ONNXMiniLM_L6_V2()
+
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(_init_onnx)
         try:
-            _embedding_fn = embedding_functions.ONNXMiniLM_L6_V2()
+            _embedding_fn = future.result(timeout=timeout_sec)
             logger.info(f"Loaded embedding function '{EMBEDDING_MODEL_NAME}' ({EMBEDDING_DIM} dims).")
+        except concurrent.futures.TimeoutError as exc:
+            future.cancel()
+            raise RuntimeError(
+                f"Timed out after {timeout_sec:.0f}s initializing {EMBEDDING_MODEL_NAME} "
+                f"(expected cache: {onnx_file}). Verify file permissions on {cache_dir} "
+                f"or network access for first-time download."
+            ) from exc
         except Exception as exc:
-            logger.error(f"Failed to load ONNXMiniLM_L6_V2: {exc}")
-            raise
+            logger.error(f"Failed to load ONNXMiniLM_L6_V2 (cache={cache_dir}): {exc}")
+            raise RuntimeError(
+                f"Unable to initialize {EMBEDDING_MODEL_NAME} from {cache_dir}: {exc}. "
+                f"Check local model cache permissions or restore {onnx_file}."
+            ) from exc
+        finally:
+            executor.shutdown(wait=False)
     return _embedding_fn
 
 
@@ -139,25 +184,54 @@ HEADING_PATTERNS = [
     (r"^(?:results|findings|observations)\b", "Results & Findings", "results"),
     (r"^(?:7\.?|vii\.?)\s*(?:conclusion)\b", "7 Conclusion", "conclusion"),
     (r"^conclusion\b", "7 Conclusion", "conclusion"),
-    (r"^discussion\b", "Discussion", "discussion"),
-    (r"^(?:acknowledgements|acknowledgments)\b", "Acknowledgements", "acknowledgements"),
-    (r"^(?:references|bibliography|works cited)\b", "References", "references"),
-    (r"^attention visualizations\b", "Appendix: Attention Visualizations", "appendix"),
+    (r"^(?:\d+(?:\.\d+)*\.?\s*)?discussion\s*$", "Discussion", "discussion"),
+    (r"^(?:acknowledgements|acknowledgments)\s*$", "Acknowledgements", "acknowledgements"),
+    (r"^(?:\d+(?:\.\d+)*\.?\s*)?(?:references|bibliography|works cited)\s*$", "References", "references"),
+    (r"^attention visualizations\s*$", "Appendix: Attention Visualizations", "appendix"),
 ]
 
 
+_CONTROL_ID_ONLY_RE = re.compile(r"^([A-Z]{2,4}-\d+(?:\(\d+\))?)$")
+_CONTROL_ID_WITH_TITLE_RE = re.compile(r"^([A-Z]{2,4}-\d+(?:\(\d+\))?)\s+([A-Z][A-Za-z0-9\s,&/\-\(\):]{2,80})$")
+_RUNNING_ARTIFACT_RE = re.compile(
+    r"^(?:page\s*\d+|pg\.?\s*\d+|p\.?\s*\d+|chapter\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)|"
+    r"nist\s+sp\s+800[\-\d]+.*|security\s+and\s+privacy\s+controls.*|control\s+number|control\s+name|"
+    r"control\s+enhancement\s+name|implemented\s+by(?:\s+assurance)?|assurance|w:\s*(?:moved|incorporated).*)$",
+    re.IGNORECASE,
+)
+
+
 def detect_heading(line: str) -> tuple[str, str] | None:
-    """Detect if a text line corresponds to a standard technical section heading."""
+    """
+    Detect genuine structural headings, subsections, and security control identifiers
+    (e.g. 'AC-2: Account Management', 'AC-21: ...') while filtering out running page labels
+    ('PAGE 55'), repeating headers ('CHAPTER THREE'), and inline field prefixes ('Discussion: ...').
+    """
     stripped = line.strip()
     clean = stripped.lower()
-    if not clean or len(clean) > 90:
+    if not clean or len(clean) > 95:
+        return None
+
+    # Ignore running headers, footers, page labels, and table column headers
+    if _RUNNING_ARTIFACT_RE.match(stripped) or stripped.startswith("_") or "this publication is available free of charge" in clean:
+        return None
+    if re.match(r"^(?:control|discussion|related controls|references|control enhancements)\s*:", clean):
         return None
 
     # Avoid matching mid-sentence prose mentions ending with period
     if stripped.endswith(".") and len(stripped.split()) > 5:
         return None
 
-    # Check known patterns
+    # Detect security/compliance control identifiers with titles (e.g., "AC-21 USER-BASED COLLABORATION")
+    m_ctrl = _CONTROL_ID_WITH_TITLE_RE.match(stripped)
+    if m_ctrl:
+        ctrl_id = m_ctrl.group(1).upper()
+        ctrl_title = re.sub(r"\s+", " ", m_ctrl.group(2)).strip()
+        if not _RUNNING_ARTIFACT_RE.match(ctrl_title) and not ctrl_title.startswith("W:"):
+            formatted_title = ctrl_title.title() if ctrl_title.isupper() else ctrl_title
+            return f"{ctrl_id}: {formatted_title}"[:75], "body"
+
+    # Check known section patterns
     for pattern, heading_name, section_type in HEADING_PATTERNS:
         if re.search(pattern, clean):
             return heading_name, section_type
@@ -183,12 +257,14 @@ def detect_heading(line: str) -> tuple[str, str] | None:
             sec_type = "related_work"
         return stripped[:65], sec_type
 
-    # Check short ALL-CAPS headings common in technical documents/specs
+    # Check short ALL-CAPS headings (excluding running page labels, chapter banners, table headers, and withdrawn stubs)
     if stripped.isupper() and 2 <= len(stripped.split()) <= 8 and any(c.isalpha() for c in stripped):
         if any(r in clean for r in ["reference", "bibliography", "works cited"]):
             return "References", "references"
         if "acknowledg" in clean:
             return "Acknowledgements", "acknowledgements"
+        if re.match(r"^(?:page|chapter|section|table|figure|appendix)\s+\d+$", clean):
+            return None
         return stripped.title()[:65], "body"
 
     return None
@@ -220,22 +296,40 @@ def _is_front_matter_metadata_line(line_str: str) -> bool:
 
 
 def _merge_split_numbered_headings(lines: list[str]) -> list[str]:
-    """Merge section numbers separated onto the previous line by PyMuPDF ('3.1' + 'Encoder and Decoder Stacks')."""
+    """
+    Merge split headings separated onto adjacent lines by PyMuPDF:
+      - Numbered headings: '3.1' + 'Encoder and Decoder Stacks' -> '3.1 Encoder and Decoder Stacks'
+      - Control ID headings: 'AC-21' + 'COLLABORATION AND INFORMATION SHARING' -> 'AC-21 COLLABORATION AND INFORMATION SHARING'
+    """
     merged: list[str] = []
     idx = 0
     while idx < len(lines):
         cur = lines[idx]
-        if re.match(r"^\d+(?:\.\d+)*\.?$", cur) and idx + 1 < len(lines):
+        if idx + 1 < len(lines):
             nxt = lines[idx + 1]
-            if (
-                3 <= len(nxt) <= 75
-                and not nxt.endswith(".")
-                and re.match(r"^[A-Z][a-zA-Z0-9\s&/,\-:]{2,}$", nxt)
-                and not any(bad in nxt.lower() for bad in ["table ", "figure ", "model", "bleu"])
-            ):
-                merged.append(f"{cur} {nxt}")
-                idx += 2
-                continue
+            # Split control identifier + control title (NIST SP 800-53 layout)
+            if _CONTROL_ID_ONLY_RE.match(cur):
+                if (
+                    3 <= len(nxt) <= 80
+                    and not nxt.endswith(".")
+                    and not _RUNNING_ARTIFACT_RE.match(nxt)
+                    and not nxt.lower().startswith(("w:", "control:", "discussion:", "related controls:"))
+                    and re.match(r"^[A-Z][A-Za-z0-9\s,&/\-\(\):]{2,}$", nxt)
+                ):
+                    merged.append(f"{cur} {nxt}")
+                    idx += 2
+                    continue
+            # Split numbered section + title
+            if re.match(r"^\d+(?:\.\d+)*\.?$", cur):
+                if (
+                    3 <= len(nxt) <= 75
+                    and not nxt.endswith(".")
+                    and re.match(r"^[A-Z][a-zA-Z0-9\s&/,\-:]{2,}$", nxt)
+                    and not any(bad in nxt.lower() for bad in ["table ", "figure ", "model", "bleu"])
+                ):
+                    merged.append(f"{cur} {nxt}")
+                    idx += 2
+                    continue
         merged.append(cur)
         idx += 1
     return merged
@@ -300,6 +394,13 @@ def chunk_document_pages(
         raw_lines = [line.strip() for line in raw_text.split("\n") if line.strip()]
         lines = _merge_split_numbered_headings(raw_lines)
 
+        dotted_toc_lines = sum(1 for line in lines if re.search(r"\.{4,}\s*(?:[ivxlcdm]+|\d+)\s*$", line.lower()))
+        has_toc_header = any(
+            re.match(r"^(?:table of contents|contents)\s*$", ln.lower())
+            for ln in lines[:4]
+        )
+        is_toc_page = dotted_toc_lines >= 4 or (has_toc_header and dotted_toc_lines >= 2)
+
         # Isolate Page 1 front-matter (attribution/copyright/author/email header) cleanly as 'metadata'
         if p_num == 1 and current_section_type == "body":
             if any(_is_front_matter_metadata_line(ln) for ln in lines[:35]):
@@ -314,11 +415,25 @@ def chunk_document_pages(
         )
         is_references_page = bracket_citations_count >= 3 or has_ref_heading_at_top
 
-        if is_references_page:
+        has_appendix_table_header = (
+            any(re.match(r"^appendix\s+[a-z]\b", ln.lower()) for ln in lines[:8])
+            and ("CONTROL" in lines and "IMPLEMENTED" in lines)
+        )
+        if is_toc_page:
+            current_heading = "Table of Contents"
+            current_section_type = "toc"
+        elif is_references_page:
             current_heading = "References"
             current_section_type = "references"
-        elif p_num > 1 and current_section_type == "metadata":
-            current_heading = "Overview"
+        elif has_appendix_table_header:
+            current_heading = "Appendix Reference Tables"
+            current_section_type = "appendix"
+        elif p_num > 1 and current_section_type in ("metadata", "toc", "appendix"):
+            current_heading = "Document Content"
+            current_section_type = "body"
+        elif p_num > 1 and current_section_type in ("references", "acknowledgements") and bracket_citations_count < 2:
+            # Do not let a mid-document references/acknowledgements page contaminate subsequent body pages
+            current_heading = "Document Content"
             current_section_type = "body"
 
         # Build sections by scanning lines for detected headings
@@ -330,6 +445,10 @@ def chunk_document_pages(
                 current_block_lines = []
                 current_heading = "Author Contributions & Metadata"
                 current_section_type = "metadata"
+                current_block_lines.append(line_str)
+                continue
+
+            if current_section_type == "appendix":
                 current_block_lines.append(line_str)
                 continue
 
@@ -372,19 +491,36 @@ def get_document_chunk_count(doc_id: str, collection_name: str = UPLOADED_DOCS_C
         return 0
 
 
-def index_document_in_chroma(
+def index_document_with_metrics(
     doc_id: str,
     title: str,
     pages: list[PageContent],
     collection_name: str = UPLOADED_DOCS_COLLECTION,
     file_type: str | None = None,
     document_type: str = "research_paper",
-) -> int:
+) -> dict[str, Any]:
     """
-    Chunk extracted pages, generate true 384-dim semantic embeddings,
-    and persist into specified ChromaDB collection without duplicates.
+    Chunk extracted pages, explicitly compute and verify 384-dim semantic embeddings,
+    persist into ChromaDB without duplicates, track live progress, and return full metrics.
     """
+    total_pages = len(pages)
+    extracted_pages = sum(1 for p in pages if p.has_text)
+    failed_pages = total_pages - extracted_pages
+
+    _indexing_progress[doc_id] = {
+        "doc_id": doc_id,
+        "stage": "chunking",
+        "percent": 10,
+        "total_pages": total_pages,
+        "extracted_pages": extracted_pages,
+        "failed_pages": failed_pages,
+        "chunks_created": 0,
+        "embeddings_generated": 0,
+        "vectors_stored": 0,
+    }
+
     coll = get_uploaded_collection() if collection_name == UPLOADED_DOCS_COLLECTION else get_reference_collection()
+    emb_fn = get_embedding_function()
 
     resolved_file_type = (
         file_type.lower().lstrip(".")
@@ -393,9 +529,23 @@ def index_document_in_chroma(
     )
 
     chunks = chunk_document_pages(pages, doc_id=doc_id, doc_title=title)
+    chunks_created = len(chunks)
     if not chunks:
         logger.warning(f"No text chunks found for '{title}' (doc_id={doc_id})")
-        return 0
+        _indexing_progress[doc_id].update({
+            "stage": "failed",
+            "percent": 100,
+            "chunks_created": 0,
+            "embeddings_generated": 0,
+            "vectors_stored": 0,
+        })
+        return dict(_indexing_progress[doc_id])
+
+    _indexing_progress[doc_id].update({
+        "stage": "cleaning_previous",
+        "percent": 15,
+        "chunks_created": chunks_created,
+    })
 
     # Clean existing chunks for this doc_id to guarantee zero duplicates on re-index
     for filter_key in ("doc_id", "document_id"):
@@ -404,9 +554,9 @@ def index_document_in_chroma(
         except Exception:
             pass
 
-    ids = []
-    documents = []
-    metadatas = []
+    ids: list[str] = []
+    documents: list[str] = []
+    metadatas: list[dict[str, Any]] = []
 
     for idx, c in enumerate(chunks, 1):
         ids.append(c["chunk_id"])
@@ -424,19 +574,76 @@ def index_document_in_chroma(
             "chunk_id": c["chunk_id"],
         })
 
-    # Add in batches to handle large documents comfortably
-    batch_size = 50
-    for i in range(0, len(ids), batch_size):
+    # Generate verified 384-dim embeddings and insert in batches
+    batch_size = 64
+    embeddings_generated = 0
+    total_count = len(ids)
+
+    for i in range(0, total_count, batch_size):
         b_ids = ids[i : i + batch_size]
         b_docs = documents[i : i + batch_size]
         b_meta = metadatas[i : i + batch_size]
-        coll.add(ids=b_ids, documents=b_docs, metadatas=b_meta)
+
+        raw_embs = emb_fn(b_docs)
+        b_embs = [list(map(float, emb)) for emb in raw_embs]
+        if len(b_embs) != len(b_docs):
+            raise RuntimeError(
+                f"Embedding count mismatch for '{title}': expected {len(b_docs)}, got {len(b_embs)}"
+            )
+        if any(len(emb) != EMBEDDING_DIM for emb in b_embs):
+            raise RuntimeError(f"Embedding dimension mismatch: expected {EMBEDDING_DIM}")
+
+        embeddings_generated += len(b_embs)
+        coll.add(ids=b_ids, embeddings=b_embs, documents=b_docs, metadatas=b_meta)
+
+        done_count = min(i + batch_size, total_count)
+        pct = 15 + int(80 * (done_count / total_count))
+        _indexing_progress[doc_id].update({
+            "stage": f"embedding_and_storing ({done_count}/{total_count})",
+            "percent": pct,
+            "embeddings_generated": embeddings_generated,
+            "vectors_stored": done_count,
+        })
+
+    # Re-verify actual stored vector count directly from ChromaDB
+    vectors_stored = get_document_chunk_count(doc_id, collection_name=collection_name)
+    _indexing_progress[doc_id].update({
+        "stage": "completed" if vectors_stored == chunks_created else "incomplete",
+        "percent": 100,
+        "chunks_created": chunks_created,
+        "embeddings_generated": embeddings_generated,
+        "vectors_stored": vectors_stored,
+    })
 
     logger.info(
-        f"Indexed {len(ids)} chunks for '{title}' (doc_id={doc_id}, file_type={resolved_file_type}) "
-        f"into '{collection_name}' with 384-dim '{EMBEDDING_MODEL_NAME}'"
+        f"Indexed '{title}' (doc_id={doc_id}, file_type={resolved_file_type}): "
+        f"pages={extracted_pages}/{total_pages}, chunks={chunks_created}, "
+        f"embeddings={embeddings_generated}, vectors_stored={vectors_stored} in '{collection_name}'"
     )
-    return len(ids)
+    return dict(_indexing_progress[doc_id])
+
+
+def index_document_in_chroma(
+    doc_id: str,
+    title: str,
+    pages: list[PageContent],
+    collection_name: str = UPLOADED_DOCS_COLLECTION,
+    file_type: str | None = None,
+    document_type: str = "research_paper",
+) -> int:
+    """
+    Chunk extracted pages, generate true 384-dim semantic embeddings,
+    and persist into specified ChromaDB collection without duplicates.
+    """
+    metrics = index_document_with_metrics(
+        doc_id=doc_id,
+        title=title,
+        pages=pages,
+        collection_name=collection_name,
+        file_type=file_type,
+        document_type=document_type,
+    )
+    return int(metrics.get("vectors_stored", 0))
 
 
 def delete_from_chroma(doc_id: str):
@@ -494,6 +701,7 @@ def query_chroma(
         "copyright", "attribution", "permission", "acknowledg", "contact",
     ])
     is_asking_appendix = any(k in q_lower for k in ["visualization", "attention head", "appendix"])
+    is_asking_toc = any(k in q_lower for k in ["table of contents", "contents page"])
 
     excluded_types: list[str] = []
     if not allow_references and not is_asking_references:
@@ -502,6 +710,8 @@ def query_chroma(
         excluded_types.extend(["metadata", "acknowledgements"])
     if not is_asking_appendix:
         excluded_types.append("appendix")
+    if not is_asking_toc:
+        excluded_types.append("toc")
 
     if doc_id:
         if excluded_types:
@@ -535,7 +745,7 @@ def query_chroma(
         "objective", "goal", "purpose", "why introduce", "main contribution", "overview", "summarize",
     ])
 
-    candidate_k = min(max(top_k * 6, 24), count)
+    candidate_k = min(max(top_k * 10, 40), count)
     try:
         res = coll.query(
             query_texts=[query],
@@ -557,6 +767,9 @@ def query_chroma(
             return []
 
     def _score_candidate(doc_txt: str, meta_dict: dict, dist_val: float) -> dict | None:
+        if doc_id and meta_dict.get("doc_id") != doc_id:
+            return None
+
         sec_type = meta_dict.get("section_type", "body")
         if sec_type in excluded_types:
             return None
@@ -564,10 +777,15 @@ def query_chroma(
         heading_lower = meta_dict.get("section_heading", "").lower()
         doc_lower = doc_txt.lower()
 
-        # Filter copyright/email boilerplate out if somehow untagged and user did not ask for metadata
+        # Filter TOC dotted lines if not explicitly requested
+        if not is_asking_toc and len(re.findall(r"\.{4,}\s*(?:[ivxlcdm]+|\d+)", doc_lower)) >= 1:
+            return None
+
+        # Filter copyright/email/disclaimer boilerplate out unless metadata explicitly requested
         if not is_asking_metadata and (
             "proper attribution is provided" in doc_lower
             or "grants permission to reproduce" in doc_lower
+            or "not intended to imply recommendation or endorsement" in doc_lower
             or len(re.findall(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.", doc_txt)) >= 2
         ):
             return None
@@ -577,58 +795,79 @@ def query_chroma(
         similarity = base_sim
         intent_tag = sec_type
 
+        text_hits = sum(1 for t in query_terms if re.search(r"\b" + re.escape(t) + r"\b", doc_lower)) if query_terms else 0
+        heading_hits = sum(1 for t in query_terms if re.search(r"\b" + re.escape(t) + r"\b", heading_lower)) if query_terms else 0
+
+        # Suppress non-substantive citation lists, NIST DOI footers with only code lists,
+        # withdrawn-control cross-pointers ("W: Moved to ..."), and dense control-ID indexes
+        # unless the query explicitly matches an identifier/citation in that chunk.
+        if not allow_references and not is_asking_references and text_hits == 0:
+            cleaned_prose = re.sub(r"https?://\S+", " ", doc_txt)
+            cleaned_prose = re.sub(
+                r"\b[A-Z]{2,4}-\d+(?:\([^)]+\))?\b|\[[^\]]+\]|this publication is available free of charge from:|references:",
+                " ",
+                cleaned_prose,
+                flags=re.IGNORECASE,
+            )
+            prose_words = re.findall(r"\b[a-z]{3,}\b", cleaned_prose.lower())
+            code_tokens = re.findall(r"\b[A-Z]{2,4}-\d+(?:\([^)]+\))?\b|\[[^\]]+\]", doc_txt)
+            is_withdrawn_stub = bool(re.match(r"^\s*W:\s*(?:Incorporated into|Moved to|Withdrawn)\b", doc_txt.strip(), re.IGNORECASE))
+            if is_withdrawn_stub or len(prose_words) < 8 or (len(code_tokens) >= 4 and len(prose_words) < 15):
+                return None
+
         # Content validation markers
         has_method_content = any(c in doc_lower for c in [
             "we propose", "architecture", "encoder", "decoder", "self-attention",
             "multi-head", "training", "optimizer", "dropout", "softmax", "positional encoding",
+            "methodology", "protocol", "workflow", "algorithm",
         ])
         has_findings_content = any(c in doc_lower for c in [
             "bleu", "achieves", "outperforms", "table ", "state-of-the-art",
             "wmt 2014", "perplexity", "f1", "presented the transformer", "establish",
+            "measured", "benchmark", "evaluation",
         ])
         has_limitation_content = any(c in doc_lower for c in [
             "restricted", "neighborhood of size r", "large inputs and outputs",
             "less sequential", "future", "complexity per layer", "drawback", "limitation",
         ])
 
-        # Apply intent-aware boosts ONLY when base semantic similarity clears a safe floor (>= 0.12)
-        # OR when an explicit metadata query directly matches email/author content.
+        # Only apply intent-aware boosts when semantic similarity clears a safe floor (>= 0.20)
+        # OR when semantic similarity >= 0.14 with explicit literal query-term matches in prose.
+        allow_boost = base_sim >= 0.20 or (base_sim >= 0.14 and text_hits >= 1)
         if is_asking_metadata and sec_type == "metadata" and ("@" in doc_txt or "author" in doc_lower or "vaswani" in doc_lower):
             similarity = max(similarity, 0.72) if base_sim >= 0.05 else similarity
-        elif base_sim >= 0.12:
+        elif allow_boost:
+            boost = 0.0
             if wants_methodology and (sec_type in ("methodology", "architecture") or has_method_content):
-                if sec_type in ("methodology", "architecture"):
-                    similarity = min(1.0, similarity + 0.18)
-                elif has_method_content:
-                    similarity = min(1.0, similarity + 0.10)
+                boost += 0.10 if sec_type in ("methodology", "architecture") else 0.06
                 intent_tag = "methodology_match"
 
             if wants_findings and (sec_type in ("results", "experiments", "conclusion", "abstract") or has_findings_content):
                 if sec_type in ("results", "conclusion", "abstract") and has_findings_content:
-                    similarity = min(1.0, similarity + 0.22)
+                    boost += 0.12
                 elif sec_type in ("results", "experiments", "conclusion"):
-                    similarity = min(1.0, similarity + 0.15)
-                elif has_findings_content:
-                    similarity = min(1.0, similarity + 0.10)
+                    boost += 0.08
+                else:
+                    boost += 0.06
                 if not wants_methodology or sec_type in ("results", "conclusion", "abstract"):
                     intent_tag = "findings_match"
 
             if wants_architecture and (sec_type == "architecture" or "architecture" in doc_lower or "encoder" in doc_lower):
-                similarity = min(1.0, similarity + (0.16 if sec_type == "architecture" else 0.08))
+                boost += 0.10 if sec_type == "architecture" else 0.05
 
             if wants_limitations and (sec_type in ("discussion", "conclusion") or has_limitation_content):
-                similarity = min(1.0, similarity + (0.18 if has_limitation_content else 0.10))
+                boost += 0.10 if has_limitation_content else 0.06
 
             if wants_objective and sec_type in ("abstract", "introduction"):
-                similarity = min(1.0, similarity + 0.12)
+                boost += 0.06
 
-            heading_hits = sum(1 for t in query_terms if t in heading_lower)
             if heading_hits > 0:
-                similarity = min(1.0, similarity + min(0.14, 0.07 * heading_hits))
+                boost += min(0.10, 0.05 * heading_hits)
 
-            if query_terms:
-                text_hits = sum(1 for t in query_terms if t in doc_lower)
-                similarity = min(1.0, similarity + 0.06 * (text_hits / len(query_terms)))
+            if query_terms and text_hits > 0:
+                boost += 0.08 * (text_hits / len(query_terms))
+
+            similarity = min(1.0, base_sim + min(0.18, boost))
 
             # Down-rank raw numeric hyperparameter table grids so readable findings prose ranks first
             words_list = doc_txt.split()
@@ -650,8 +889,24 @@ def query_chroma(
             "_intent_tag": intent_tag,
         }
 
+    def _is_duplicate(chunk_id: str, txt: str, seen_ids: set[str], seen_texts: list[set[str]]) -> bool:
+        if chunk_id and chunk_id in seen_ids:
+            return True
+        words = set(re.findall(r"[a-z0-9]{3,}", txt.lower()))
+        for existing_words in seen_texts:
+            if not words or not existing_words:
+                continue
+            overlap = len(words & existing_words) / max(1, min(len(words), len(existing_words)))
+            if overlap >= 0.90:
+                return True
+        if chunk_id:
+            seen_ids.add(chunk_id)
+        seen_texts.append(words)
+        return False
+
     candidates = []
-    seen_prefixes = set()
+    seen_ids: set[str] = set()
+    seen_texts: list[set[str]] = []
     if res and res.get("documents") and res["documents"][0]:
         docs = res["documents"][0]
         metas = res["metadatas"][0] if res.get("metadatas") else []
@@ -663,11 +918,47 @@ def query_chroma(
             scored = _score_candidate(docs[i], meta, dist)
             if not scored:
                 continue
-            prefix_key = docs[i].lower()[:110].strip()
-            if prefix_key in seen_prefixes:
+            if _is_duplicate(scored["chunk_id"], docs[i], seen_ids, seen_texts):
                 continue
-            seen_prefixes.add(prefix_key)
             candidates.append(scored)
+
+    # Probe exact technical codes/identifiers (e.g., AC-2, AU-9, TCVC-9) within doc_id so exact
+    # terminology inside large multi-hundred-page specs is always retrievable alongside semantic search.
+    identifier_terms = [
+        tok for tok in re.findall(r"\b[A-Za-z]{1,8}[-_]\d+[A-Za-z0-9\-]*\b", query)
+    ]
+    if identifier_terms:
+        emb_fn = get_embedding_function()
+        q_vec = emb_fn([query])[0]
+        for id_term in identifier_terms[:3]:
+            try:
+                get_kwargs = {
+                    "where_document": {"$contains": id_term},
+                    "limit": 8,
+                    "include": ["documents", "metadatas", "embeddings"],
+                }
+                if doc_id:
+                    get_kwargs["where"] = {"doc_id": doc_id}
+                exact_res = coll.get(**get_kwargs)
+                if exact_res and exact_res.get("documents"):
+                    for j in range(len(exact_res["documents"])):
+                        d_txt = exact_res["documents"][j]
+                        m_dict = exact_res["metadatas"][j]
+                        d_emb = exact_res["embeddings"][j] if exact_res.get("embeddings") is not None else None
+                        if d_emb is not None:
+                            dot = sum(float(a) * float(b) for a, b in zip(q_vec, d_emb))
+                            nq = sum(float(a) * float(a) for a in q_vec) ** 0.5
+                            nd = sum(float(b) * float(b) for b in d_emb) ** 0.5
+                            cos_sim = dot / (nq * nd) if nq > 0 and nd > 0 else 0.25
+                            dist_val = max(0.0, 1.0 - cos_sim)
+                        else:
+                            dist_val = 0.65
+                        scored = _score_candidate(d_txt, m_dict, dist_val)
+                        if scored and not _is_duplicate(scored["chunk_id"], d_txt, seen_ids, seen_texts):
+                            scored["relevance_score"] = round(max(scored["relevance_score"], 0.45), 4)
+                            candidates.append(scored)
+            except Exception:
+                pass
 
     # Probe intent target sections directly for methodology / findings / combined questions
     # so target evidence isn't missed when the prompt uses high-level meta-terms ('methodology', 'findings').
@@ -690,13 +981,10 @@ def query_chroma(
                         d_txt = sec_res["documents"][0][j]
                         m_dict = sec_res["metadatas"][0][j]
                         dst = sec_res["distances"][0][j]
-                        prefix_key = d_txt.lower()[:110].strip()
-                        if prefix_key in seen_prefixes:
-                            continue
                         scored = _score_candidate(d_txt, m_dict, dst)
-                        if scored and scored["relevance_score"] >= 0.20:
-                            seen_prefixes.add(prefix_key)
-                            candidates.append(scored)
+                        if scored and scored["relevance_score"] >= 0.22:
+                            if not _is_duplicate(scored["chunk_id"], d_txt, seen_ids, seen_texts):
+                                candidates.append(scored)
             except Exception:
                 pass
 

@@ -4,7 +4,7 @@
  */
 
 const API_BASE =
-  window.location.protocol.startsWith('http') && window.location.port === '8000'
+  window.location.protocol.startsWith('http')
     ? `${window.location.origin}/api`
     : 'http://127.0.0.1:8000/api';
 
@@ -58,9 +58,20 @@ const api = {
   startBatchAnalysis: () => request('/documents/start-analysis', {
     method: 'POST',
   }),
+  getDocumentStatus: (id) => request(`/documents/${id}/status`),
   getFullAnalysis: (id) => request(`/documents/${id}/analysis-full`),
   getAnalysisReport: (id) => request(`/analysis/${id}`),
   getComplianceReport: (id) => request(`/compliance/${id}`),
+  extractRequirements: (payload) => request('/compliance/extract-requirements', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }),
+  assessCompliance: (payload) => request('/compliance/assess', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }),
 
   // Chats
   getChats: () => request('/chats'),

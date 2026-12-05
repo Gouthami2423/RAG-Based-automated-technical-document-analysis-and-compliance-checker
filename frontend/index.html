@@ -11,7 +11,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/styles.css?v=20261202" />
+  <link rel="stylesheet" href="css/styles.css?v=20261205" />
+  <script>
+    (function () {
+      try {
+        var allowed = ['warm-ivory', 'sage-garden', 'dusty-rose', 'lavender-mist', 'classic-light'];
+        var saved = localStorage.getItem('documind_theme');
+        document.documentElement.setAttribute('data-theme', allowed.indexOf(saved) !== -1 ? saved : 'warm-ivory');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'warm-ivory');
+      }
+    })();
+  </script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 </head>
 
@@ -20,7 +31,7 @@
   <div class="app-shell">
 
     <!-- ===================================================================
-         NAVY BLUE SIDEBAR WITH CHAT HISTORY & NEW CHAT
+         SOFT EDITORIAL SIDEBAR WITH CHAT HISTORY & NEW CHAT
          =================================================================== -->
     <aside class="sidebar">
 
@@ -132,8 +143,8 @@
   <div class="modal-overlay" id="delete-doc-modal" style="display:none;" onclick="handleDeleteModalBgClick(event)">
     <div class="modal-navy" onclick="event.stopPropagation()" style="max-width:440px;">
       <div style="padding:16px 20px; border-bottom:1px solid var(--color-border); display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="font-size:0.95rem; font-weight:700; color:#FFFFFF; display:flex; align-items:center; gap:8px;">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <h3 style="font-size:0.95rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
             <line x1="12" y1="9" x2="12" y2="13"></line>
             <line x1="12" y1="17" x2="12.01" y2="17"></line>
@@ -153,8 +164,8 @@
           Are you sure you want to permanently delete <strong id="delete-doc-filename" style="color:var(--color-electric); word-break:break-all;"></strong>?
         </p>
 
-        <div style="background:rgba(239, 68, 68, 0.1); border:1px solid rgba(239, 68, 68, 0.25); border-radius:var(--radius-md); padding:12px; font-size:0.78rem; color:#FCA5A5; display:flex; gap:10px;">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;">
+        <div style="background:var(--color-danger-light); border:1px solid rgba(185, 74, 72, 0.25); border-radius:var(--radius-md); padding:12px; font-size:0.78rem; color:var(--color-danger); display:flex; gap:10px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;">
             <circle cx="12" cy="12" r="10"></circle>
             <line x1="12" y1="16" x2="12" y2="12"></line>
             <line x1="12" y1="8" x2="12.01" y2="8"></line>
@@ -186,13 +197,13 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Scripts -->
-  <script src="js/api.js?v=20261202"></script>
-  <script src="js/app.js?v=20261202"></script>
-  <script src="js/chat.js?v=20261202"></script>
-  <script src="js/dashboard.js?v=20261202_2"></script>
-  <script src="js/documents.js?v=20261202"></script>
-  <script src="js/library.js?v=20261202"></script>
-  <script src="js/viewer.js?v=20261202"></script>
+  <script src="js/api.js?v=20261205_6"></script>
+  <script src="js/app.js?v=20261205_6"></script>
+  <script src="js/chat.js?v=20261205_6"></script>
+  <script src="js/dashboard.js?v=20261205_6"></script>
+  <script src="js/documents.js?v=20261205_6"></script>
+  <script src="js/library.js?v=20261205_6"></script>
+  <script src="js/viewer.js?v=20261205_6"></script>
 
 </body>
 
