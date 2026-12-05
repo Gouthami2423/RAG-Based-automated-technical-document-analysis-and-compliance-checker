@@ -148,46 +148,20 @@ def get_reference_collection():
 # SECTION-AWARE SEMANTIC CHUNKING
 # ─────────────────────────────────────────────────────────────
 
-# Known section patterns in technical documents & research papers
+# Unnumbered standalone section heading patterns (never fabricate paper-specific titles)
 HEADING_PATTERNS = [
-    (r"^(?:abstract)\b", "Abstract", "abstract"),
-    (r"^(?:1\.?|i\.?)\s*(?:introduction)\b", "1 Introduction", "introduction"),
-    (r"^introduction\b", "1 Introduction", "introduction"),
-    (r"^(?:2\.?|ii\.?)\s*(?:background|related work)\b", "2 Background & Related Work", "related_work"),
-    (r"^(?:background|related work)\b", "2 Background & Related Work", "related_work"),
-    (r"^(?:3\.?|iii\.?)\s*(?:model architecture|architecture)\b", "3 Model Architecture", "architecture"),
-    (r"^(?:model architecture|architecture|system design)\b", "3 Model Architecture", "architecture"),
-    (r"^(?:\d+(?:\.\d+)*\.?\s*)?(?:methodology|proposed approach|proposed method|proposed system|implementation)\b", "Methodology & Proposed Approach", "methodology"),
-    (r"^(?:3\.1)\s*(?:encoder and decoder|encoder stack)\b", "3.1 Encoder and Decoder Stacks", "architecture"),
-    (r"^(?:3\.2)\s*(?:attention)\b", "3.2 Attention", "architecture"),
-    (r"^(?:3\.2\.1)\s*(?:scaled dot-product)\b", "3.2.1 Scaled Dot-Product Attention", "architecture"),
-    (r"^scaled dot-product attention\b", "3.2.1 Scaled Dot-Product Attention", "architecture"),
-    (r"^(?:3\.2\.2)\s*(?:multi-head attention)\b", "3.2.2 Multi-Head Attention", "architecture"),
-    (r"^multi-head attention\b", "3.2.2 Multi-Head Attention", "architecture"),
-    (r"^(?:3\.2\.3)\s*(?:applications of attention)\b", "3.2.3 Applications of Attention in our Model", "architecture"),
-    (r"^(?:3\.3)\s*(?:position-wise feed-forward)\b", "3.3 Position-wise Feed-Forward Networks", "architecture"),
-    (r"^(?:3\.4)\s*(?:embeddings and softmax)\b", "3.4 Embeddings and Softmax", "architecture"),
-    (r"^(?:3\.5)\s*(?:positional encoding)\b", "3.5 Positional Encoding", "architecture"),
-    (r"^positional encoding\b", "3.5 Positional Encoding", "architecture"),
-    (r"^(?:4\.?|iv\.?)\s*(?:why self-attention)\b", "4 Why Self-Attention", "discussion"),
-    (r"^why self-attention\b", "4 Why Self-Attention", "discussion"),
-    (r"^(?:\d+(?:\.\d+)*\.?\s*)?(?:experiments|experimental setup|evaluation)\b", "Experiments & Evaluation", "experiments"),
-    (r"^(?:5\.?|v\.?)\s*(?:training)\b", "5 Training (Methodology)", "methodology"),
-    (r"^(?:5\.1)\s*(?:training data)\b", "5.1 Training Data and Batching", "methodology"),
-    (r"^(?:5\.2)\s*(?:hardware and schedule)\b", "5.2 Hardware and Schedule", "methodology"),
-    (r"^(?:5\.3)\s*(?:optimizer)\b", "5.3 Optimizer", "methodology"),
-    (r"^(?:5\.4)\s*(?:regularization)\b", "5.4 Regularization", "methodology"),
-    (r"^(?:6\.?|vi\.?)\s*(?:results)\b", "6 Results", "results"),
-    (r"^(?:6\.1)\s*(?:machine translation)\b", "6.1 Machine Translation Results", "results"),
-    (r"^(?:6\.2)\s*(?:model variations)\b", "6.2 Model Variations Results", "results"),
-    (r"^(?:6\.3)\s*(?:english constituency parsing)\b", "6.3 English Constituency Parsing Results", "results"),
-    (r"^(?:results|findings|observations)\b", "Results & Findings", "results"),
-    (r"^(?:7\.?|vii\.?)\s*(?:conclusion)\b", "7 Conclusion", "conclusion"),
-    (r"^conclusion\b", "7 Conclusion", "conclusion"),
-    (r"^(?:\d+(?:\.\d+)*\.?\s*)?discussion\s*$", "Discussion", "discussion"),
-    (r"^(?:acknowledgements|acknowledgments)\s*$", "Acknowledgements", "acknowledgements"),
-    (r"^(?:\d+(?:\.\d+)*\.?\s*)?(?:references|bibliography|works cited)\s*$", "References", "references"),
-    (r"^attention visualizations\s*$", "Appendix: Attention Visualizations", "appendix"),
+    (r"^abstract\s*$", "abstract"),
+    (r"^introduction\s*$", "introduction"),
+    (r"^(?:background|related work)\s*$", "related_work"),
+    (r"^(?:methodology|proposed approach|proposed method|proposed system|system architecture|architecture|system design)\s*$", "architecture"),
+    (r"^(?:experiments|experimental setup|evaluation)\s*$", "experiments"),
+    (r"^(?:results|findings|observations|results and discussion)\s*$", "results"),
+    (r"^(?:discussion|limitations)\s*$", "discussion"),
+    (r"^(?:conclusion|conclusions|summary)\s*$", "conclusion"),
+    (r"^(?:acknowledgements|acknowledgments)\s*$", "acknowledgements"),
+    (r"^(?:references|bibliography|works cited)\s*$", "references"),
+    (r"^(?:foreword|preface|executive summary|table of contents)\s*$", "body"),
+    (r"^appendix\s+[a-z0-9]+(?:\s*[:\-]\s*.+)?$", "appendix"),
 ]
 
 
@@ -218,6 +192,10 @@ def detect_heading(line: str) -> tuple[str, str] | None:
     if re.match(r"^(?:control|discussion|related controls|references|control enhancements)\s*:", clean):
         return None
 
+    # Wrapped lowercase continuations are never headings
+    if stripped[0].islower():
+        return None
+
     # Avoid matching mid-sentence prose mentions ending with period
     if stripped.endswith(".") and len(stripped.split()) > 5:
         return None
@@ -231,10 +209,10 @@ def detect_heading(line: str) -> tuple[str, str] | None:
             formatted_title = ctrl_title.title() if ctrl_title.isupper() else ctrl_title
             return f"{ctrl_id}: {formatted_title}"[:75], "body"
 
-    # Check known section patterns
-    for pattern, heading_name, section_type in HEADING_PATTERNS:
+    # Check genuine unnumbered standalone heading patterns (preserve actual heading text)
+    for pattern, section_type in HEADING_PATTERNS:
         if re.search(pattern, clean):
-            return heading_name, section_type
+            return stripped[:65], section_type
 
     # Check generic numbered heading (e.g. "3.2 Attention Mechanism", "2.1 Security & Privacy")
     m = re.match(r"^(\d+(?:\.\d+)*\.?)\s+([A-Z][a-zA-Z0-9\s&/,\-:]{2,65})$", stripped)

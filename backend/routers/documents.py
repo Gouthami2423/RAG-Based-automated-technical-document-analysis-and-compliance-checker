@@ -494,10 +494,15 @@ def start_single_document_analysis(document_id: str):
     compliance_report = load_on_demand_compliance_report(document_id)
 
     # 3. Update status and persisted extraction/indexing metrics accurately
-    if indexing_error or indexed_chunks == 0:
-        final_status = "Extracted - Indexing Failed"
-    else:
-        final_status = "Completed"
+    expected_chunks = int(indexing_metrics.get("chunks_created", 0))
+    generated_embs = int(indexing_metrics.get("embeddings_generated", 0))
+    indexing_complete = (
+        indexing_error is None
+        and indexed_chunks > 0
+        and expected_chunks == indexed_chunks
+        and generated_embs == indexed_chunks
+    )
+    final_status = "Completed" if indexing_complete else "Extracted - Indexing Failed"
     update_document_indexing_metrics(document_id, new_status=final_status, metrics=indexing_metrics)
 
     return {
@@ -543,17 +548,30 @@ def start_batch_analysis():
         try:
             existing_vectors = get_document_chunk_count(doc.id)
             analysis_cache = EXTRACTED_DATA_DIR / f"{doc.id}_analysis.json"
-            if existing_vectors > 0 and analysis_cache.is_file():
-                if (doc.status or "").lower() not in ("completed", "analyzed", "indexed"):
-                    update_document_status(doc.id, "Completed")
+            already_complete = (
+                (doc.status or "").lower() in ("completed", "indexed", "processed")
+                and existing_vectors > 0
+                and s.chunks_created == existing_vectors
+                and s.vectors_stored == existing_vectors
+                and analysis_cache.is_file()
+            )
+            if already_complete:
                 ana = analyze_technical_document(doc.id)
                 comp = load_on_demand_compliance_report(doc.id)
+                cached_metrics = {
+                    "total_pages": doc.total_pages,
+                    "extracted_pages": s.extracted_pages if s.extracted_pages is not None else sum(1 for p in doc.pages if p.has_text),
+                    "failed_pages": s.failed_pages if s.failed_pages is not None else sum(1 for p in doc.pages if not p.has_text),
+                    "chunks_created": s.chunks_created,
+                    "embeddings_generated": s.embeddings_generated,
+                    "vectors_stored": existing_vectors,
+                }
                 results.append({
                     "document_id": doc.id,
                     "filename": doc.original_filename,
                     "status": "Completed",
                     "indexed_chunks": existing_vectors,
-                    "metrics": doc.indexing_metrics,
+                    "metrics": cached_metrics,
                     "analysis": ana,
                     "compliance": comp,
                     "skipped_reindexing": True,
@@ -568,9 +586,15 @@ def start_batch_analysis():
                 document_type=doc.document_type,
             )
             indexed = int(metrics.get("vectors_stored", 0))
+            expected_chunks = int(metrics.get("chunks_created", 0))
+            generated_embs = int(metrics.get("embeddings_generated", 0))
             ana = analyze_technical_document(doc.id)
             comp = load_on_demand_compliance_report(doc.id)
-            doc_status = "Completed" if indexed > 0 else "Extracted - Indexing Failed"
+            doc_status = (
+                "Completed"
+                if (indexed > 0 and expected_chunks == indexed and generated_embs == indexed)
+                else "Extracted - Indexing Failed"
+            )
             update_document_indexing_metrics(doc.id, new_status=doc_status, metrics=metrics)
 
             results.append({
